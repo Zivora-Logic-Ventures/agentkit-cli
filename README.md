@@ -42,6 +42,7 @@ node src/cli.js graph --graph examples/capabilities.json -j
 - Tool broker with host-provided identity, scope validation, signed approvals and bounded execution.
 - Model proposal loop with independent authorization, token and step budgets.
 - Strict JSON decoding, capability graph ordering and signed release evidence.
+- Operator-configured MCP tools over Streamable HTTP (2026-07-28 protocol), with bounded text responses and independent policy enforcement.
 - Version-checked LaunchStack and Toolip subprocess adapters.
 - OpenAI-compatible text inference with explicit endpoint and credential configuration.
 
