@@ -8,3 +8,4 @@ export { strictJson } from './json.js';
 export { createProject, inspectProject } from './project.js';
 export { openNonceStore } from './nonce.js';
 export { createMcpTool } from './mcp.js';
+export { planUpgrade, applyUpgrade, rollbackUpgrade } from './lifecycle.js';

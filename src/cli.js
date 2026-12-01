@@ -7,11 +7,15 @@ import { strictJson } from './json.js';
 import { runAdapter } from './adapter.js';
 import { createChatProvider } from './provider.js';
 import { createProject, inspectProject } from './project.js';
+import { planUpgrade, applyUpgrade, rollbackUpgrade } from './lifecycle.js';
 const version=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;
 const help=`zai — Zivora AgentKit development foundation
 Usage: zai <command> [options] [--json]
   new NAME  Create an agent project in the current directory
   diff --project PATH  Inspect managed file drift
+  up --project PATH --target VERSION --plan  Plan a managed SDK-version change
+  apply --project PATH --plan-file PATH  Apply exact upgrade plan
+  rollback --project PATH  Recover or revert the journaled upgrade
   doctor  Validate the supported JSON-compatible agentkit.yaml manifest
   guard   Evaluate synthetic policy cases (no real tool calls)
   check, status  Report required release evidence; incomplete evidence blocks release
@@ -41,7 +45,7 @@ async function readJson(path) {
 function emit(result,json) { console.log(JSON.stringify(result,null,json?0:2)); }
 async function main() {
   let parsed;
-  try { parsed=parseArgs({allowPositionals:true,options:{manifest:{type:'string'},project:{type:'string'},cases:{type:'string'},graph:{type:'string'},adapter:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
+  try { parsed=parseArgs({allowPositionals:true,options:{manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},cases:{type:'string'},graph:{type:'string'},adapter:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
   const {values:v,positionals:p}=parsed;
   if(v.help||!process.argv.slice(2).length){console.log(help);return 0;}
   if(v.version&&!p.length){console.log(version);return 0;}
@@ -50,9 +54,14 @@ async function main() {
     if(Object.keys(v).some(k=>!['json','project'].includes(k))||(cmd==='new'?(p.length!==2||v.project!==undefined):(p.length!==1||!v.project))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
     try{const result=cmd==='new'?await createProject(process.cwd(),p[1],version):await inspectProject(v.project);emit(result,v.json);return result.status==='PASS'?0:1;}catch{emit({schema:1,status:'FAIL',code:'PROJECT_OPERATION_FAILED'},v.json);return 2;}
   }
+  if(['up','apply','rollback'].includes(cmd)){
+    const required={up:['project','target','plan'],apply:['project','plan-file'],rollback:['project']}[cmd];
+    if(p.length!==1||required.some(k=>!v[k])||Object.keys(v).some(k=>k!=='json'&&!required.includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
+    try{const result=cmd==='up'?await planUpgrade(v.project,v.target):cmd==='apply'?await applyUpgrade(v.project,await readJson(v['plan-file'])):await rollbackUpgrade(v.project);emit(result,v.json);return 0;}catch{emit({schema:1,status:'FAIL',code:'LIFECYCLE_OPERATION_FAILED'},v.json);return 1;}
+  }
   const allowed={doctor:[],guard:['cases'],check:[],status:[],graph:['graph'],plan:['adapter'],audit:['adapter'],sbom:['adapter'],dev:['adapter','plan'],run:['provider','messages']};
   const specific=['cases','graph','adapter','provider','messages','plan'];
-  if(v.project!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
+  if(v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
   if(['graph','plan','audit','sbom','dev','run'].includes(cmd)){
     let result;
     try{
