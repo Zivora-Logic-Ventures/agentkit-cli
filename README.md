@@ -31,6 +31,7 @@ The offline demo runs an invoice agent through its tool broker, allowing an auth
 | `graph` | Order capability dependencies |
 | `plan`, `audit`, `dev --plan` | Native project planning, local audit and runtime preview |
 | `sbom` | Native npm lockfile component inventory |
+| `dev --sandbox` | Offline Linux namespace runtime with isolated filesystem and network |
 | `dev --trusted-local` | Execute an explicitly trusted local project with a bounded subprocess |
 | `eval --trusted-local` | Run repeated evaluations through an explicitly selected local driver |
 | `ship` | Verify signed evidence for the exact artifact and manifest |
@@ -61,6 +62,16 @@ node src/cli.js diff --project invoice-agent
 ```
 
 Install AgentKit into the generated project from the qualified package or a local tarball and run `npm start`. Set `AGENTKIT_MODEL_ENDPOINT`, `AGENTKIT_MODEL_NAME` and `AGENTKIT_MODEL_API_KEY` to use an explicitly configured live model. Otherwise the starter uses deterministic offline inference.
+
+## Isolated development
+
+On Linux with user namespaces, util-linux (`unshare`, `setpriv`, `prlimit`) and the dynamic runtime loader available:
+
+```sh
+zai dev --sandbox --project invoice-agent
+```
+
+Install the package inside the project before running. The offline runner stages a bounded project copy, drops capabilities, isolates the filesystem, network, PID and IPC namespaces, restricts Node filesystem and subprocess permissions, and caps execution time, address space and output. Unsupported hosts or failed setup return INCOMPLETE, without falling back to local execution.
 
 ## SDK
 

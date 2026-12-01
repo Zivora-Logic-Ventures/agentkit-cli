@@ -14,3 +14,4 @@ export { saveTrace, loadTrace } from './trace.js';
 export { scanProject } from './security.js';
 export { evaluateDriver, verifyRelease, runLocalProject } from './workflow.js';
 export { createBuiltinRegistry, builtinNames } from './capabilities.js';
+export { runSandboxProject } from './sandbox.js';
