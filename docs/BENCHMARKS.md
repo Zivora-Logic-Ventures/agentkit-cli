@@ -1,20 +1,21 @@
 # Benchmarks
 
-Run `npm run benchmark` to reproduce the CPU-only core suite. [Raw samples and source hashes](../benchmarks/local-core.json).
+Run `npm run benchmark` to reproduce the core and native workload suite. [Recorded samples and source hashes](../benchmarks/standalone.json) · [Original core baseline](../benchmarks/local-core.json).
 
-Baseline source: [`4ad115b`](https://github.com/Zivora-Logic-Ventures/agentkit-cli/commit/4ad115ba9c2d8cf8afa8c33ed0292a3ca5c4e61f27f0184e7babbe8247d51d25).
+Measured 2026-12-01T17:10:14.461Z · Node v22.16.0 · Linux x64 · AMD EPYC 9V74 · 5 visible logical CPUs · 5.81 GiB RAM.
 
-Measured 2026-12-01T15:57:38.280Z · Node v22.16.0 · linux x64 · AMD EPYC 9V74 80-Core Processor · 5 visible logical CPUs · 5.81 GiB visible RAM.
-
-Three warmups and 30 measured repetitions per workload; sequential, in-process, assertions included. Peak RSS for the entire process: 133.3 MiB.
+Three warmups and 30 measured repetitions per workload; sequential in-process, assertions included. Peak process RSS: 200.1 MiB. Published timings rounded to 0.001 ms.
 
 | ID | Workload | p50 (ms) | p95 (ms) | Max (ms) |
 |---|---|---:|---:|---:|
-| CORE-01 | 10,000-node dependency chain | 7.179 | 24.393 | 29.675 |
-| CORE-02 | 10,000 policy decisions; 100 tools; half forbidden | 43.993 | 51.096 | 63.313 |
-| CORE-03 | 10,000-case guard suite including policy compilation | 55.045 | 64.054 | 72.374 |
-| CORE-04 | Strict JSON parse of 10,000 cases | 29.359 | 39.508 | 41.589 |
-| CORE-05 | 1,000 signed evidence verifications | 122.699 | 141.840 | 146.492 |
-| CORE-06 | 100 two-step synthetic model/broker loops | 2.389 | 3.940 | 4.313 |
+| CORE-01 | 10,000-node dependency chain | 5.390 | 13.186 | 13.328 |
+| CORE-02 | 10,000 policy decisions; 100 tools; half forbidden | 46.737 | 53.266 | 57.205 |
+| CORE-03 | 10,000-case guard suite including policy compilation | 55.635 | 67.402 | 77.433 |
+| CORE-04 | Strict JSON parse of 10,000 cases | 28.085 | 32.372 | 37.155 |
+| CORE-05 | 1,000 signed evidence verifications | 130.634 | 149.301 | 152.032 |
+| CORE-06 | 100 two-step synthetic model/broker loops | 2.508 | 4.140 | 5.717 |
+| NATIVE-01 | 1,000-file native source heuristic scan | 150.173 | 177.861 | 181.800 |
+| NATIVE-02 | 10,000-component native SBOM dependency graph | 67.831 | 86.918 | 87.248 |
+| NATIVE-03 | Journaled native capability plan/apply/rollback | 14.691 | 27.101 | 37.532 |
 
-The guard corpus contains 5,000 allowed and 5,000 denied cases; all 30 measured repetitions matched the fixture oracle. CORE-06 uses deterministic model responses and a registered local tool handler; inference provider/network time is excluded. These core measurements are distinct from the end-to-end PERF-01–10 acceptance suite tracked in [issue #18](https://github.com/Zivora-Logic-Ventures/agentkit-cli/issues/18).
+All workload assertions succeeded. Guard cases contain 5,000 allowed and 5,000 denied operations. The source scan corpus contains 100 known dynamic-evaluation findings. The SBOM corpus contains 10,000 resolved components and 10,001 graph nodes. Agent execution uses deterministic model fixtures and excludes external inference latency. These measurements cover the enumerated workloads; full PERF/SEC/REL acceptance is tracked in [issue #18](https://github.com/Zivora-Logic-Ventures/agentkit-cli/issues/18).
