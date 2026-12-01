@@ -68,3 +68,7 @@ A dataset is `{schema:1, version:"1.0.0", cases:[...]}`. Each case has `id`, `sp
 ## Deep audit
 
 `zai audit --deep --online` includes bounded Git-history credential heuristics and OSV exact-version queries. JavaScript files use an AST for dynamic-evaluation checks; unsupported TypeScript/JSX syntax, incomplete Git history, unreadable files and missing lockfile license or integrity evidence are reported as incomplete. The dependency policy checks exact declared licenses and npm registry SHA-512 integrity declarations; actual package bytes are verified during installation. Results are scoped checks, not a proof that the application is free of vulnerabilities.
+
+## SBOM formats
+
+`zai sbom --project . -j` produces CycloneDX 1.6 inventory. Set `SOURCE_DATE_EPOCH` to your trusted build timestamp in Unix seconds and use `zai sbom --format spdx -j` for deterministic SPDX 2.3 output. Both formats reject malformed or unresolved graphs. The SPDX inventory uses NOASSERTION for unverified license and download metadata; the separate dependency policy reports declared license and integrity checks. The CLI validates its emitted subset and qualification checks the full official schemas.
