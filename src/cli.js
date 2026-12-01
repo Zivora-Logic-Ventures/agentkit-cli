@@ -1,18 +1,27 @@
 #!/usr/bin/env node
-import { open } from 'node:fs/promises';
+import { open, readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { validateManifest, runGuard, releaseGate, digest } from './core.js';
+import { capabilityOrder } from './graph.js';
+import { runAdapter } from './adapter.js';
+import { createChatProvider } from './provider.js';
+const version=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;
 const help=`zai — Zivora AgentKit development foundation
-Usage: zai <doctor|guard|check> [--manifest PATH] [--cases PATH] [--json]
+Usage: zai <command> [options] [--json]
   doctor  Validate the supported JSON-compatible agentkit.yaml manifest
   guard   Evaluate synthetic policy cases (no real tool calls)
-  check   Report required release evidence; incomplete evidence blocks release
+  check, status  Report required release evidence; incomplete evidence blocks release
+  graph   Order capabilities from --graph PATH
+  plan, audit, sbom  Invoke a version-checked adapter via --adapter PATH
+  dev --plan  Preview local services through LaunchStack adapter
+  run     Text-only inference using --provider PATH --messages PATH
+          API key from AGENTKIT_MODEL_API_KEY; explicitly configured endpoint only
   --manifest PATH  Default: agentkit.yaml
   --cases PATH     Required for guard; JSON array of synthetic cases
   -j, --json       Machine-readable results
   --version        Show development version
 Exit codes: 0 success, 1 failed gate, 2 invalid input, 3 incomplete, 5 internal error.
-No network access or project mutations in this foundation.`;
+run may send input to the configured model endpoint. Adapter commands run trusted local code. No managed project mutations are exposed.`;
 async function readJson(path) {
   const f=await open(path,'r');
   try {
@@ -28,17 +37,35 @@ async function readJson(path) {
 function emit(result,json) { console.log(JSON.stringify(result,null,json?0:2)); }
 async function main() {
   let parsed;
-  try { parsed=parseArgs({allowPositionals:true,options:{manifest:{type:'string',default:'agentkit.yaml'},cases:{type:'string'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
+  try { parsed=parseArgs({allowPositionals:true,options:{manifest:{type:'string',default:'agentkit.yaml'},cases:{type:'string'},graph:{type:'string'},adapter:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
   const {values:v,positionals:p}=parsed;
   if(v.help||!process.argv.slice(2).length){console.log(help);return 0;}
-  if(v.version&&!p.length){console.log('1.0.0-dev.0');return 0;}
+  if(v.version&&!p.length){console.log(version);return 0;}
   const cmd=p[0];
-  if(p.length!==1||!['doctor','guard','check'].includes(cmd)||(cmd==='guard'&&!v.cases)||(cmd!=='guard'&&v.cases)){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
+  const allowed={doctor:[],guard:['cases'],check:[],status:[],graph:['graph'],plan:['adapter'],audit:['adapter'],sbom:['adapter'],dev:['adapter','plan'],run:['provider','messages']};
+  const specific=['cases','graph','adapter','provider','messages','plan'];
+  if(p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
+  if(['graph','plan','audit','sbom','dev','run'].includes(cmd)){
+    let result;
+    try{
+      if(cmd==='graph')result={schema:1,status:'PASS',scope:'capability-order-only',order:capabilityOrder(await readJson(v.graph))};
+      else if(cmd==='run'){
+        const config=await readJson(v.provider),messages=await readJson(v.messages);
+        if(!config||Object.getPrototypeOf(config)!==Object.prototype||Object.keys(config).some(k=>!['endpoint','model','allowLoopbackHttp','maxTokens','timeoutMs','maxResponseBytes'].includes(k)))throw Error('Invalid provider config');
+        result=await createChatProvider({...config,apiKey:process.env.AGENTKIT_MODEL_API_KEY}).complete(messages);
+      }else{
+        const config=await readJson(v.adapter);
+        if(!config||Object.getPrototypeOf(config)!==Object.prototype||config.product!==(cmd==='sbom'?'toolip':'launchstack'))throw Error('Invalid adapter config');
+        result=await runAdapter(config,cmd==='dev'?'devPlan':cmd);
+      }
+    }catch{emit({schema:1,status:'FAIL',code:'INVALID_INPUT'},v.json);return 2;}
+    emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:3;
+  }
   let manifest,cases;
   try {manifest=validateManifest(await readJson(v.manifest));if(cmd==='guard')cases=await readJson(v.cases);} catch {emit({schema:1,status:'FAIL',code:'INVALID_INPUT',message:'Cannot read or validate input. Use a supported JSON-compatible manifest and valid case data.'},v.json);return 2;}
   let result;
   if(cmd==='doctor')result={schema:1,status:'PASS',scope:'manifest-validation-only',manifestHash:digest(manifest)};
-  if(cmd==='check')result=releaseGate({});
+  if(cmd==='check'||cmd==='status')result=releaseGate({});
   if(cmd==='guard'){try{result=runGuard(manifest,cases);}catch{emit({schema:1,status:'FAIL',code:'INVALID_CASES'},v.json);return 2;}}
   emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:3;
 }

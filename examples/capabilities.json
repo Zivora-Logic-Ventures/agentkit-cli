@@ -1,0 +1,1 @@
+[{"id":"worker","requires":["queue","db"]},{"id":"queue","requires":[]},{"id":"api","requires":["db"]},{"id":"db","requires":[]}]
