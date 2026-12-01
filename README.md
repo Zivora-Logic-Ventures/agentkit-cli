@@ -72,7 +72,7 @@ AgentKit works with OpenAI-compatible chat endpoints, including self-hosted infe
 - `AGENTKIT_MODEL_NAME` — the model identifier.
 - `AGENTKIT_MODEL_API_KEY` — the provider credential, when required.
 
-Keep credentials in your environment, not in source code. The included starter uses an offline demonstration when no endpoint is configured. The [invoice application](https://github.com/Zivora-Logic-Ventures/agentkit-cli/blob/dev/v1/examples/invoice-app.mjs) shows how a model can look up real database records through AgentKit's tool broker.
+Discover available models through the SDK, set request deadlines and enable limited rate-limit retries when needed. Token and estimated cost checks use the provider's reported usage; they cannot reverse an already billed request. Keep credentials in your environment, not in source code. The included starter uses an offline demonstration when no endpoint is configured. The [invoice application](https://github.com/Zivora-Logic-Ventures/agentkit-cli/blob/dev/v1/examples/invoice-app.mjs) shows how a model can look up real database records through AgentKit's tool broker.
 
 ## Control what agents can do
 

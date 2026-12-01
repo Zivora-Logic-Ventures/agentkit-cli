@@ -44,3 +44,7 @@ Release verification uses `AGENTKIT_RELEASE_PUBLIC_KEY` supplied by your trusted
 | 2 | Invalid input |
 | 3 | Incomplete result |
 | 5 | Internal error |
+
+## Provider settings
+
+The provider JSON supports `maxTotalTokens`, `requireModelMatch`, `maxRetries` (0–2, only HTTP 429), `timeoutMs`, `maxTokens`, `temperature` and `jsonMode`. Optional estimated cost control requires all three integer fields: `maxCostMicros`, `inputMicrosPerToken` and `outputMicrosPerToken`. Costs are estimates from returned usage, in millionths of the configured currency unit; they are not a provider billing cap. SDK callers can pass an AbortSignal to `complete` and `discover`. Discovery reports the provider's advertised model IDs, not verified model weights or feature support.
