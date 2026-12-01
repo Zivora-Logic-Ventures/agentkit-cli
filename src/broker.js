@@ -12,11 +12,13 @@ export function verifyEvidence(envelope,binding,k){try{if(authentic('agentkit-re
 function boundedInt(n,min,max){if(!Number.isSafeInteger(n)||n<min||n>max)throw Error('Invalid budget');return n;}
 function validateArgs(args,schema){return exact(args,Object.keys(schema))&&Object.entries(schema).every(([k,t])=>typeof args[k]===t&&(t!=='string'||args[k].length<=4096)&&(t!=='number'||Number.isFinite(args[k])));}
 // Host registers trusted handlers and authenticated context. This broker is NOT an OS sandbox.
-// Approval replay protection is per broker lifetime; persistent distributed nonce storage is required for production.
-export function createBroker({manifest,context,tools,approvalKey,maxCalls=100,maxConcurrent=4,timeoutMs=5000}){
+// Use a trusted nonce store for replay protection across broker restarts.
+export function createBroker({manifest,context,tools,approvalKey,maxCalls=100,maxConcurrent=4,timeoutMs=5000,nonceStore}){
   const policy=compilePolicy(manifest),project=manifest.project;
   if(!exact(context,['principal','environment','tenant'])||!Object.values(context).every(identifier)||!plain(tools))throw Error('Invalid trusted configuration');
   const ctx=Object.freeze({...context}),contextHash=digest(ctx),publicKey=key(approvalKey);
+  if(nonceStore!==undefined&&typeof nonceStore?.consume!=='function')throw Error('Invalid nonce store');
+  const issuer=digest(publicKey.export({type:'spki',format:'der'}).toString('base64'));
   boundedInt(maxCalls,1,10000);boundedInt(maxConcurrent,1,100);boundedInt(timeoutMs,1,60000);
   const registry=new Map();
   for(const [name,t] of Object.entries(tools)){if(!identifier(name)||!exact(t,['schema','handler'])||!plain(t.schema)||Object.keys(t.schema).length>64||!Object.entries(t.schema).every(([k,v])=>identifier(k)&&['string','number','boolean'].includes(v))||typeof t.handler!=='function')throw Error('Invalid tool registration');registry.set(name,{schema:Object.freeze({...t.schema}),handler:t.handler});}
@@ -27,16 +29,20 @@ export function createBroker({manifest,context,tools,approvalKey,maxCalls=100,ma
     const toolId=request.tool,tool=registry.get(toolId);if(!tool||!validateArgs(request.args,tool.schema))return denied('INVALID_TOOL_OR_ARGS');
     const args=Object.freeze({...request.args}),requestHash=digest({tool:toolId,args});
     const decision=policy.decide({tool:toolId,environment:ctx.environment,tenant:ctx.tenant});
-    let nonce;
+    let nonce,expires;
     if(decision.effect!=='ALLOW'){
       if(decision.reason!=='APPROVAL_REQUIRED')return denied(decision.reason);
       if(!authentic('agentkit-approval-v1',approval,publicKey))return denied('INVALID_APPROVAL');
       const p=approval.payload,now=Date.now();
       if(!exact(p,['project','policyHash','contextHash','requestHash','nonce','expires'])||p.project!==project||p.policyHash!==policy.hash||p.contextHash!==contextHash||p.requestHash!==requestHash||!identifier(p.nonce)||!Number.isSafeInteger(p.expires)||p.expires<=now||p.expires>now+300000||used.has(p.nonce))return denied('APPROVAL_SCOPE_OR_REPLAY');
-      nonce=p.nonce;
+      nonce=p.nonce;expires=p.expires;
     }
     if(active>=maxConcurrent||calls>=maxCalls)return {status:'INCOMPLETE',reason:'BUDGET_EXHAUSTED'};
     if(nonce)used.add(nonce);active++;calls++;
+    if(nonce&&nonceStore){
+      try{if(await nonceStore.consume({project,issuer,nonce})!==true){active--;return denied('APPROVAL_SCOPE_OR_REPLAY');}}catch{active--;return {status:'INCOMPLETE',reason:'APPROVAL_STORAGE_FAILED'};}
+      if(expires<=Date.now()){active--;return denied('APPROVAL_EXPIRED');}
+    }
     const controller=new AbortController();let timer;
     const execution=Promise.resolve().then(()=>tool.handler(args,ctx,controller.signal)).then(value=>({status:'PASS',value}),()=>({status:'INCOMPLETE',reason:'HANDLER_FAILED'})).finally(()=>{active--;});
     const timeout=new Promise(resolve=>{timer=setTimeout(()=>{controller.abort();resolve({status:'INCOMPLETE',reason:'TIMEOUT'});},timeoutMs);});

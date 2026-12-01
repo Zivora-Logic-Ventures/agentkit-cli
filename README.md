@@ -20,6 +20,8 @@ The offline demo runs an invoice agent through its tool broker, allowing an auth
 
 | Command | Purpose |
 |---|---|
+| `new NAME` | Create a runnable agent project |
+| `diff --project PATH` | Inspect managed-file drift |
 | `doctor` | Validate project manifest (JSON syntax) |
 | `guard` | Evaluate policy against synthetic scenarios |
 | `check`, `status` | Inspect required release evidence |
@@ -42,6 +44,15 @@ node src/cli.js graph --graph examples/capabilities.json -j
 - Strict JSON decoding, capability graph ordering and signed release evidence.
 - Version-checked LaunchStack and Toolip subprocess adapters.
 - OpenAI-compatible text inference with explicit endpoint and credential configuration.
+
+## Create an agent
+
+```sh
+node src/cli.js new invoice-agent
+node src/cli.js diff --project invoice-agent
+```
+
+Install AgentKit into the generated project from the qualified package or a local tarball and run `npm start`. Set `AGENTKIT_MODEL_ENDPOINT`, `AGENTKIT_MODEL_NAME` and `AGENTKIT_MODEL_API_KEY` to use an explicitly configured live model. Otherwise the starter uses deterministic offline inference.
 
 ## SDK
 
