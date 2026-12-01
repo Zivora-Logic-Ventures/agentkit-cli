@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -8,10 +9,12 @@ const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const run = (args, cwd) => execFileSync(npm, args, { cwd, encoding: 'utf8', shell: process.platform === 'win32', timeout: 120000 });
 try {
   const supplied=process.argv[2];
+  const dependency=process.env.AGENTKIT_OFFLINE_YAML_TARBALL;
   assert.ok(process.argv.length<=3,'Expected at most one tarball path');
+  if(dependency){const lock=JSON.parse(readFileSync('package-lock.json','utf8'));const expected=lock.packages['node_modules/yaml'].integrity;const actual='sha512-'+createHash('sha512').update(readFileSync(resolve(dependency))).digest('base64');assert.equal(actual,expected,'Offline dependency integrity mismatch');}
   const artifact=supplied?resolve(supplied):join(tmp,JSON.parse(run(['pack','--json','--ignore-scripts','--pack-destination',tmp],process.cwd()))[0].filename);
   const expected = ['README.md','examples/agentkit.yaml','examples/guard.json','examples/capabilities.json','examples/agent-demo.mjs','examples/invoice-app.mjs','package.json','src/cli.js','src/core.js','src/graph.js','src/broker.js','src/standalone.js','src/provider.js','src/agent.js','src/json.js','src/index.js','src/project.js','src/nonce.js','src/mcp.js','src/lifecycle.js','src/evaluation.js','src/trace.js','src/security.js','src/workflow.js','src/capabilities.js','src/sandbox.js','src/advisory.js','src/governance.js','src/secrets.js','src/manifest.js','src/http.js'];
-  run(['install','--ignore-scripts','--no-audit','--no-fund','--no-package-lock','--prefix',tmp,artifact],process.cwd());
+  run(['install','--ignore-scripts','--no-audit','--no-fund','--no-package-lock','--prefix',tmp,...(dependency?['--offline',resolve(dependency)]:[]),artifact],process.cwd());
   const root=join(tmp,'node_modules','@zivora','agentkit');
   const pkg=JSON.parse(readFileSync(join(root,'package.json'),'utf8'));
   if(existsSync('LICENSE'))expected.push('LICENSE');

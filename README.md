@@ -23,6 +23,7 @@ The offline demo runs an invoice agent through its tool broker, allowing an auth
 | `new NAME` | Create a runnable agent project |
 | `add tool NAME` | Add a native tool through a journaled manifest change |
 | `diff --project PATH` | Inspect managed-file drift |
+| `fix --project PATH --plan` | Plan restoration of missing known managed files |
 | `up --plan`, `apply`, `rollback` | Journaled managed changes and stale-lock recovery |
 | `trace --trace-file PATH` | Verify and inspect persisted run metadata |
 | `doctor` | Validate project manifest (YAML 1.2 or JSON) |
@@ -109,3 +110,7 @@ The SDK supports signed, short-lived identity assertions, project/environment-sc
 [Measured benchmarks](docs/BENCHMARKS.md) · [Release procedure](docs/RELEASE.md) · [V1 acceptance epic](https://github.com/Zivora-Logic-Ventures/agentkit-cli/issues/1)
 
 Release status, acceptance criteria and integration coverage are tracked in GitHub issues. All V1 issues form a single release contract.
+
+## Lockfile-aware upgrades
+
+Supply an npm v3 lockfile resolved for the exact target SDK version to `zai up --project PATH --target VERSION --lockfile RESOLVED.json --plan`. Apply the exact plan with `zai apply --project PATH --plan-file PLAN.json --lockfile RESOLVED.json`. The journal binds and restores package, lockfile and ownership metadata. Registry integrity declarations and the component graph are validated structurally; this does not install dependencies. Run `npm ci --ignore-scripts` separately to verify and install the resolved packages. `zai fix --project PATH --plan` produces a non-destructive repair plan; `--plan-file` restores only missing managed bytes matching their original ownership hash.

@@ -5,7 +5,7 @@ export { createChatProvider } from './provider.js';
 export { runAgent } from './agent.js';
 export { nativePlan, nativeAudit, nativeSbom } from './standalone.js';
 export { strictJson } from './json.js';
-export { createProject, inspectProject } from './project.js';
+export { createProject, inspectProject, planRepair, applyRepair } from './project.js';
 export { openNonceStore } from './nonce.js';
 export { createMcpTool } from './mcp.js';
 export { planUpgrade, applyUpgrade, rollbackUpgrade, planCapability, finalizeUpgrade, recoverUpgradeLock } from './lifecycle.js';
