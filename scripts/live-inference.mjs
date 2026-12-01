@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { performance } from 'node:perf_hooks';
 import { cpus, platform, arch, totalmem } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { createChatProvider, strictJson } from '@zivora/agentkit';
+import { createChatProvider, strictJson } from 'zivora-agentkit';
 import { createInvoiceApplication, seedInvoices } from '../examples/invoice-app.mjs';
 const expectedModel='agentkit-ci-qwen';
 const summarize=samples=>{const ordered=samples.map(s=>s.ms).sort((a,b)=>a-b);return {status:samples.some(s=>s.status==='FAIL')?'FAIL':samples.some(s=>s.status!=='PASS')?'INCOMPLETE':'PASS',p50Ms:ordered[Math.ceil(ordered.length*.5)-1],p95Ms:ordered[Math.ceil(ordered.length*.95)-1],maxMs:ordered.at(-1),samples};};

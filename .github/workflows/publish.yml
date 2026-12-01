@@ -40,7 +40,7 @@ jobs:
           shopt -s nullglob
           packages=(*.tgz)
           [[ ${#packages[@]} -eq 1 ]]
-          tar -xOf "${packages[0]}" package/package.json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const p=JSON.parse(s);if(p.private!==false||p.version!=="1.0.0"||p.name!=="@zivora/agentkit"||!p.license||p.license==="UNLICENSED")process.exit(1)})'
+          tar -xOf "${packages[0]}" package/package.json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const p=JSON.parse(s);if(p.private!==false||p.version!=="1.0.0"||p.name!=="zivora-agentkit"||!p.license||p.license==="UNLICENSED")process.exit(1)})'
       - name: Publish exact qualified tarball with signed provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.AGENTKIT_TOKEN }}
@@ -61,15 +61,15 @@ jobs:
           expected=$(node --input-type=module -e 'import {createHash} from "node:crypto"; import {readFileSync} from "node:fs"; console.log("sha512-"+createHash("sha512").update(readFileSync(process.argv[1])).digest("base64"));' "${packages[0]}")
           actual=''
           for attempt in $(seq 1 8); do
-            actual=$(npm view @zivora/agentkit@1.0.0 dist.integrity --registry=https://registry.npmjs.org --fetch-retries=0 2>/dev/null || true)
+            actual=$(npm view zivora-agentkit@1.0.0 dist.integrity --registry=https://registry.npmjs.org --fetch-retries=0 2>/dev/null || true)
             [[ "$actual" == "$expected" ]] && break
             sleep 5
           done
           [[ "$actual" == "$expected" ]]
-          npm view @zivora/agentkit@1.0.0 dist.attestations --json --registry=https://registry.npmjs.org | jq -e '.provenance.predicateType == "https://slsa.dev/provenance/v1" or .provenance.predicateType == "https://slsa.dev/provenance/v0.2"'
+          npm view zivora-agentkit@1.0.0 dist.attestations --json --registry=https://registry.npmjs.org | jq -e '.provenance.predicateType == "https://slsa.dev/provenance/v1" or .provenance.predicateType == "https://slsa.dev/provenance/v0.2"'
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
-          npm install --prefix "$work" --cache "$work/cache" --registry=https://registry.npmjs.org --ignore-scripts --no-audit --no-fund @zivora/agentkit@1.0.0
+          npm install --prefix "$work" --cache "$work/cache" --registry=https://registry.npmjs.org --ignore-scripts --no-audit --no-fund zivora-agentkit@1.0.0
           (cd "$work"; npm audit signatures --registry=https://registry.npmjs.org)
-          [[ "$(node "$work/node_modules/@zivora/agentkit/src/cli.js" --version)" == '1.0.0' ]]
-          (cd "$work"; node --input-type=module -e 'import {createBroker,runAgent,createChatProvider} from "@zivora/agentkit"; if([createBroker,runAgent,createChatProvider].some(v=>typeof v!=="function"))process.exit(1)')
+          [[ "$(node "$work/node_modules/zivora-agentkit/src/cli.js" --version)" == '1.0.0' ]]
+          (cd "$work"; node --input-type=module -e 'import {createBroker,runAgent,createChatProvider} from "zivora-agentkit"; if([createBroker,runAgent,createChatProvider].some(v=>typeof v!=="function"))process.exit(1)')

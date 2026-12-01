@@ -19,7 +19,7 @@ async function boundedFile(path){
 }
 const agent=`import {readFile} from 'node:fs/promises';
 import {generateKeyPairSync} from 'node:crypto';
-import {createBroker,createChatProvider,runAgent,parseManifest,createBuiltinRegistry} from '@zivora/agentkit';
+import {createBroker,createChatProvider,runAgent,parseManifest,createBuiltinRegistry} from 'zivora-agentkit';
 const manifest=parseManifest(await readFile(new URL('./agentkit.yaml',import.meta.url),'utf8'));
 const {publicKey}=generateKeyPairSync('ed25519');
 const broker=createBroker({manifest,context:{principal:'local-operator',environment:'test',tenant:'local'},approvalKey:publicKey,tools:createBuiltinRegistry(manifest)});
@@ -30,7 +30,7 @@ const result=await runAgent({broker,provider,messages:[{role:'user',content:'Use
 console.log(JSON.stringify(result,null,2));
 process.exitCode=result.status==='PASS'?0:3;
 `;
-function starterFiles(name,version){return {'.gitignore':'node_modules/\n.env\n.env.*\n!.env.example\n','agentkit.yaml':json({version:1,project:name,tools:[{id:'echo',environments:['test'],tenants:['local'],approval:'none'}]}),'package.json':json({name,private:true,version:'0.0.0',type:'module',scripts:{start:'node agent.mjs'},dependencies:{'@zivora/agentkit':version}}),'agent.mjs':agent};}
+function starterFiles(name,version){return {'.gitignore':'node_modules/\n.env\n.env.*\n!.env.example\n','agentkit.yaml':json({version:1,project:name,tools:[{id:'echo',environments:['test'],tenants:['local'],approval:'none'}]}),'package.json':json({name,private:true,version:'0.0.0',type:'module',scripts:{start:'node agent.mjs'},dependencies:{'zivora-agentkit':version}}),'agent.mjs':agent};}
 // Exclusive creation: never replace existing files or clean up a directory on failure.
 export async function createProject(parent,name,version='1.0.0-dev.0'){
   if(!validName(name)||typeof version!=='string'||!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version))throw Error('Invalid project name or version');

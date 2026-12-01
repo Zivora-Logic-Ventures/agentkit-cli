@@ -31,5 +31,5 @@ npm run pack:smoke -- "${packages[0]}"
 export AGENTKIT_ARTIFACT_SHA256=$(sha256sum "${packages[0]}" | cut -d ' ' -f 1)
 npm install --prefix "$work/consumer" --offline --ignore-scripts --no-audit --no-fund --no-package-lock "${packages[0]}"
 cp scripts/live-inference.mjs "$work/consumer/scripts/"
-cp "$work/consumer/node_modules/@zivora/agentkit/examples/invoice-app.mjs" "$work/consumer/examples/"
+cp "$work/consumer/node_modules/zivora-agentkit/examples/invoice-app.mjs" "$work/consumer/examples/"
 node "$work/consumer/scripts/live-inference.mjs" > evidence/live-inference.json

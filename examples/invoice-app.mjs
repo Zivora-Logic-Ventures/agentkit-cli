@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { createBroker, runAgent } from '@zivora/agentkit';
+import { createBroker, runAgent } from 'zivora-agentkit';
 
 export function seedInvoices(db,{id='INV-1',amount=12500}={}) {
   db.exec('CREATE TABLE invoices (tenant TEXT NOT NULL, id TEXT NOT NULL, amount_cents INTEGER NOT NULL, PRIMARY KEY (tenant,id))');
