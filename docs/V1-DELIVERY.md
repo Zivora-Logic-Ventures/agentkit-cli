@@ -2,6 +2,10 @@
 
 [Master release epic](https://github.com/Zivora-Logic-Ventures/agentkit-cli/issues/1) is the authoritative delivery ledger. All 22 engineering work packages are mandatory.
 
+## Standalone architecture
+
+AgentKit owns its project lifecycle, security analysis, dependency inventory, runtime, evaluation and release qualification. No other Zivora product is a runtime, installation or qualification prerequisite. This supersedes the earlier sibling-product adapter requirement. Release checks assess native capabilities; they do not assess whether another product is installed.
+
 ## Engineering sequence
 
 Core and manifests → lifecycle and runtime → tools and policy → evaluations and security → upgrades and evidence → delivery and enterprise governance → qualification and publication.

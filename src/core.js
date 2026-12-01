@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-export const REQUIRED_GATES = Object.freeze(['policy','runtime','software-tests','toolip','launchstack','agent-evaluation','sbom','provenance','artifact','deployment-config']);
+export const REQUIRED_GATES = Object.freeze(['policy','runtime','software-tests','security-audit','project-lifecycle','agent-evaluation','sbom','provenance','artifact','deployment-config']);
 const identifier = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
 const record = value => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 function fields(value, allowed) {

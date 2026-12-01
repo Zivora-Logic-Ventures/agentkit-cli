@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { validateManifest, runGuard, releaseGate, digest } from './core.js';
 import { capabilityOrder } from './graph.js';
 import { strictJson } from './json.js';
-import { runAdapter } from './adapter.js';
+import { nativePlan, nativeAudit, nativeSbom } from './standalone.js';
 import { createChatProvider } from './provider.js';
 import { createProject, inspectProject } from './project.js';
 import { planUpgrade, applyUpgrade, rollbackUpgrade } from './lifecycle.js';
@@ -22,8 +22,8 @@ Usage: zai <command> [options] [--json]
   guard   Evaluate synthetic policy cases (no real tool calls)
   check, status  Report required release evidence; incomplete evidence blocks release
   graph   Order capabilities from --graph PATH
-  plan, audit, sbom  Invoke a version-checked adapter via --adapter PATH
-  dev --plan  Preview local services through LaunchStack adapter
+  plan, audit, sbom [--project PATH]  Native project operations
+  dev --plan [--project PATH]  Preview local runtime
   run     Text-only inference using --provider PATH --messages PATH
           API key from AGENTKIT_MODEL_API_KEY; explicitly configured endpoint only
   --manifest PATH  Default: agentkit.yaml
@@ -31,7 +31,7 @@ Usage: zai <command> [options] [--json]
   -j, --json       Machine-readable results
   --version        Show development version
 Exit codes: 0 success, 1 failed gate, 2 invalid input, 3 incomplete, 5 internal error.
-run may send input to the configured model endpoint. Adapter commands run trusted local code. new creates a new directory only; diff is read-only.`;
+run may send input to the configured model endpoint. new creates a new directory only; diff is read-only.`;
 async function readJson(path) {
   const f=await open(path,'r');
   try {
@@ -47,7 +47,7 @@ async function readJson(path) {
 function emit(result,json) { console.log(JSON.stringify(result,null,json?0:2)); }
 async function main() {
   let parsed;
-  try { parsed=parseArgs({allowPositionals:true,options:{manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},'trace-file':{type:'string'},cases:{type:'string'},graph:{type:'string'},adapter:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
+  try { parsed=parseArgs({allowPositionals:true,options:{manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},'trace-file':{type:'string'},cases:{type:'string'},graph:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
   const {values:v,positionals:p}=parsed;
   if(v.help||!process.argv.slice(2).length){console.log(help);return 0;}
   if(v.version&&!p.length){console.log(version);return 0;}
@@ -65,10 +65,14 @@ async function main() {
     if(p.length!==1||!v['trace-file']||Object.keys(v).some(k=>!['json','trace-file'].includes(k)))return 2;
     try{emit(await loadTrace(v['trace-file']),v.json);return 0;}catch{emit({schema:1,status:'FAIL',code:'INVALID_TRACE'},v.json);return 2;}
   }
-  const allowed={doctor:[],guard:['cases'],check:[],status:[],graph:['graph'],plan:['adapter'],audit:['adapter'],sbom:['adapter'],dev:['adapter','plan'],run:['provider','messages']};
-  const specific=['cases','graph','adapter','provider','messages','plan'];
+  if(['plan','audit','sbom','dev'].includes(cmd)){
+    if(p.length!==1||Object.keys(v).some(k=>!['json','project',...(cmd==='dev'?['plan']:[])].includes(k))||(cmd==='dev'&&!v.plan))return 2;
+    try{const root=v.project??process.cwd();const result=cmd==='audit'?await nativeAudit(root):cmd==='sbom'?await nativeSbom(root):await nativePlan(root,cmd==='dev');emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:3;}catch{emit({schema:1,status:'FAIL',code:'NATIVE_PROJECT_OPERATION_FAILED'},v.json);return 2;}
+  }
+  const allowed={doctor:[],guard:['cases'],check:[],status:[],graph:['graph'],run:['provider','messages']};
+  const specific=['cases','graph','provider','messages','plan'];
   if(v['trace-file']!==undefined||v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
-  if(['graph','plan','audit','sbom','dev','run'].includes(cmd)){
+  if(['graph','run'].includes(cmd)){
     let result;
     try{
       if(cmd==='graph')result={schema:1,status:'PASS',scope:'capability-order-only',order:capabilityOrder(await readJson(v.graph))};
@@ -76,10 +80,6 @@ async function main() {
         const config=await readJson(v.provider),messages=await readJson(v.messages);
         if(!config||Object.getPrototypeOf(config)!==Object.prototype||Object.keys(config).some(k=>!['endpoint','model','allowLoopbackHttp','maxTokens','timeoutMs','maxResponseBytes'].includes(k)))throw Error('Invalid provider config');
         result=await createChatProvider({...config,apiKey:process.env.AGENTKIT_MODEL_API_KEY}).complete(messages);
-      }else{
-        const config=await readJson(v.adapter);
-        if(!config||Object.getPrototypeOf(config)!==Object.prototype||config.product!==(cmd==='sbom'?'toolip':'launchstack'))throw Error('Invalid adapter config');
-        result=await runAdapter(config,cmd==='dev'?'devPlan':cmd);
       }
     }catch{emit({schema:1,status:'FAIL',code:'INVALID_INPUT'},v.json);return 2;}
     emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:3;

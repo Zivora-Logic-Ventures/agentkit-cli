@@ -1,6 +1,6 @@
 # Zivora AgentKit
 
-The command line for production AI systems.
+The standalone command line and SDK for production AI systems.
 
 ## Quick start
 
@@ -28,8 +28,8 @@ The offline demo runs an invoice agent through its tool broker, allowing an auth
 | `guard` | Evaluate policy against synthetic scenarios |
 | `check`, `status` | Inspect required release evidence |
 | `graph` | Order capability dependencies |
-| `plan`, `audit`, `dev --plan` | Version-checked LaunchStack adapter |
-| `sbom` | Version-checked Toolip adapter |
+| `plan`, `audit`, `dev --plan` | Native project planning, local audit and runtime preview |
+| `sbom` | Native npm lockfile component inventory |
 | `run` | Bounded text inference through an OpenAI-compatible endpoint |
 
 ```sh
@@ -46,7 +46,7 @@ node src/cli.js graph --graph examples/capabilities.json -j
 - Repeated scenario evaluations, exact output and tool-call oracles, Wilson confidence intervals and per-case regression checks.
 - Strict JSON decoding, capability graph ordering and signed release evidence.
 - Operator-configured MCP tools over Streamable HTTP (2026-07-28 protocol), with bounded text responses and independent policy enforcement.
-- Version-checked LaunchStack and Toolip subprocess adapters.
+- Native project planning, security checks and npm component inventory.
 - OpenAI-compatible text inference with explicit endpoint and credential configuration.
 
 ## Create an agent

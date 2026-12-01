@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {createProject} from '../src/project.js';
+import {REQUIRED_GATES,releaseGate} from '../src/core.js';
+const cli=fileURLToPath(new URL('../src/cli.js',import.meta.url));
+const fixture=async fn=>{const dir=await mkdtemp(join(tmpdir(),'zai-native-'));try{await createProject(dir,'demo');await fn(join(dir,'demo'));}finally{await rm(dir,{recursive:true,force:true});}};
+const run=(root,...args)=>{const r=spawnSync(process.execPath,[cli,...args,'-j'],{cwd:root,encoding:'utf8',timeout:5000,env:{...process.env,PATH:''}});return {code:r.status,data:JSON.parse(r.stdout)};};
+test('release checks require capabilities, not sibling products',()=>{assert.ok(REQUIRED_GATES.includes('security-audit'));assert.ok(REQUIRED_GATES.includes('project-lifecycle'));assert.ok(!REQUIRED_GATES.includes('toolip'));assert.ok(!REQUIRED_GATES.includes('launchstack'));assert.equal(releaseGate({toolip:'PASS',launchstack:'PASS'}).status,'INCOMPLETE');});
+test('native plan and dev preview work without another executable on PATH',()=>fixture(async root=>{const p=run(root,'plan');assert.equal(p.code,0);assert.equal(p.data.scope,'managed-project-plan');const d=run(root,'dev','--plan');assert.equal(d.code,0);assert.equal(d.data.entrypoint,'agent.mjs');}));
+test('native audit flags drift and does not claim a complete security scan',()=>fixture(async root=>{assert.equal(run(root,'audit').code,3);await writeFile(join(root,'agentkit.yaml'),'{}');const a=run(root,'audit');assert.equal(a.code,1);assert.equal(a.data.checks.find(x=>x.name==='managed-files').status,'FAIL');}));
+test('native SBOM requires a resolved lockfile for declared dependencies',()=>fixture(async root=>{assert.equal(run(root,'sbom').code,3);const pkg=JSON.parse(await (await import('node:fs/promises')).readFile(join(root,'package.json'),'utf8'));await writeFile(join(root,'package-lock.json'),JSON.stringify({lockfileVersion:3,packages:{'':{name:pkg.name,version:pkg.version,dependencies:pkg.dependencies},'node_modules/@zivora/agentkit':{version:'1.0.0-dev.0'}}}));const r=run(root,'sbom');assert.equal(r.code,0);assert.equal(r.data.bom.bomFormat,'CycloneDX');assert.equal(r.data.bom.components[0].name,'@zivora/agentkit');}));
