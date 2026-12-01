@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { validateManifest, runGuard, releaseGate, digest } from './core.js';
 import { capabilityOrder } from './graph.js';
 import { strictJson } from './json.js';
+import { parseManifest } from './manifest.js';
 import { nativePlan, nativeAudit, nativeSbom } from './standalone.js';
 import { createChatProvider } from './provider.js';
 import { createProject, inspectProject } from './project.js';
@@ -23,7 +24,7 @@ Usage: zai <command> [options] [--json]
   apply --project PATH --plan-file PATH  Apply exact upgrade plan
   rollback --project PATH  Recover or revert the journaled upgrade
   trace --trace-file PATH  Verify and inspect a saved run trace
-  doctor  Validate the supported JSON-compatible agentkit.yaml manifest
+  doctor  Validate the YAML or JSON agentkit manifest
   guard   Evaluate synthetic policy cases (no real tool calls)
   check, status  Report required release evidence; incomplete evidence blocks release
   graph   Order capabilities from --graph PATH
@@ -42,7 +43,7 @@ Usage: zai <command> [options] [--json]
   --version        Show development version
 Exit codes: 0 success, 1 failed gate, 2 invalid input, 3 incomplete, 5 internal error.
 run may send input to the configured model endpoint. new creates a new directory only; diff is read-only.`;
-async function readJson(path) {
+async function readJson(path,parse=strictJson) {
   const f=await open(path,'r');
   try {
     const s=await f.stat();
@@ -51,7 +52,7 @@ async function readJson(path) {
     const buf=Buffer.alloc(2*1024*1024+1); let offset=0;
     while(offset<buf.length){const {bytesRead}=await f.read(buf,offset,buf.length-offset,null); if(!bytesRead)break; offset+=bytesRead;}
     if(offset===buf.length)throw new Error('Input exceeds limit');
-    return strictJson(new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,offset)));
+    return parse(new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,offset)));
   } finally { await f.close(); }
 }
 function emit(result,json) { console.log(JSON.stringify(result,null,json?0:2)); }
@@ -87,7 +88,7 @@ async function main() {
     const required=cmd==='eval'?['trusted-local','driver','cases','model']:['artifact','evidence'];
     const permitted=[...required,'json','manifest',...(cmd==='eval'?['trials']:[])];
     if(p.length!==1||required.some(k=>!v[k])||Object.keys(v).some(k=>!permitted.includes(k)))return 2;
-    try{const manifest=await readJson(v.manifest??'agentkit.yaml');const result=cmd==='eval'?await evaluateDriver({manifest,corpus:await readJson(v.cases),driver:v.driver,model:v.model,trials:v.trials===undefined?3:Number(v.trials)}):await verifyRelease({manifest,artifact:v.artifact,evidence:await readJson(v.evidence),publicKey:process.env.AGENTKIT_RELEASE_PUBLIC_KEY});emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:3;}catch{emit({schema:1,status:'FAIL',code:'WORKFLOW_INPUT_INVALID'},v.json);return 2;}
+    try{const manifest=await readJson(v.manifest??'agentkit.yaml',parseManifest);const result=cmd==='eval'?await evaluateDriver({manifest,corpus:await readJson(v.cases),driver:v.driver,model:v.model,trials:v.trials===undefined?3:Number(v.trials)}):await verifyRelease({manifest,artifact:v.artifact,evidence:await readJson(v.evidence),publicKey:process.env.AGENTKIT_RELEASE_PUBLIC_KEY});emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:3;}catch{emit({schema:1,status:'FAIL',code:'WORKFLOW_INPUT_INVALID'},v.json);return 2;}
   }
   if(['plan','audit','sbom','dev'].includes(cmd)){
     if(p.length!==1||Object.keys(v).some(k=>!['json','project',...(cmd==='dev'?['plan','trusted-local','sandbox']:cmd==='audit'?['online']:[])].includes(k))||(cmd==='dev'&&(['plan','trusted-local','sandbox'].filter(k=>v[k]).length!==1)))return 2;
@@ -109,7 +110,7 @@ async function main() {
     emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:3;
   }
   let manifest,cases;
-  try {manifest=validateManifest(await readJson(v.manifest??'agentkit.yaml'));if(cmd==='guard')cases=await readJson(v.cases);} catch {emit({schema:1,status:'FAIL',code:'INVALID_INPUT',message:'Cannot read or validate input. Use a supported JSON-compatible manifest and valid case data.'},v.json);return 2;}
+  try {manifest=validateManifest(await readJson(v.manifest??'agentkit.yaml',parseManifest));if(cmd==='guard')cases=await readJson(v.cases);} catch {emit({schema:1,status:'FAIL',code:'INVALID_INPUT',message:'Cannot read or validate input. Use a supported YAML or JSON manifest and valid case data.'},v.json);return 2;}
   let result;
   if(cmd==='doctor')result={schema:1,status:'PASS',scope:'manifest-validation-only',manifestHash:digest(manifest)};
   if(cmd==='check'||cmd==='status')result=releaseGate({});

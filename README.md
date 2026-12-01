@@ -25,7 +25,7 @@ The offline demo runs an invoice agent through its tool broker, allowing an auth
 | `diff --project PATH` | Inspect managed-file drift |
 | `up --plan`, `apply`, `rollback` | Journaled managed changes and stale-lock recovery |
 | `trace --trace-file PATH` | Verify and inspect persisted run metadata |
-| `doctor` | Validate project manifest (JSON syntax) |
+| `doctor` | Validate project manifest (YAML 1.2 or JSON) |
 | `guard` | Evaluate policy against synthetic scenarios |
 | `check`, `status` | Inspect required release evidence |
 | `graph` | Order capability dependencies |
@@ -53,6 +53,20 @@ node src/cli.js graph --graph examples/capabilities.json -j
 - Operator-configured MCP tools over Streamable HTTP (2026-07-28 protocol), with bounded text responses and independent policy enforcement.
 - Native project planning, bounded source security checks and npm component and dependency inventory.
 - OpenAI-compatible text inference with explicit endpoint and credential configuration.
+
+## Manifest
+
+`agentkit.yaml` accepts YAML 1.2 or JSON with the same versioned schema. Duplicate keys, explicit tags, anchors, aliases, merge keys and non-JSON scalar values are rejected. The parser is pinned in the npm lockfile.
+
+```yaml
+version: 1
+project: invoice-agent
+tools:
+  - id: echo
+    environments: [test]
+    tenants: [local]
+    approval: none
+```
 
 ## Create an agent
 

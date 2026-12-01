@@ -18,8 +18,8 @@ async function boundedFile(path){
 }
 const agent=`import {readFile} from 'node:fs/promises';
 import {generateKeyPairSync} from 'node:crypto';
-import {createBroker,createChatProvider,runAgent,strictJson,createBuiltinRegistry} from '@zivora/agentkit';
-const manifest=strictJson(await readFile(new URL('./agentkit.yaml',import.meta.url),'utf8'));
+import {createBroker,createChatProvider,runAgent,parseManifest,createBuiltinRegistry} from '@zivora/agentkit';
+const manifest=parseManifest(await readFile(new URL('./agentkit.yaml',import.meta.url),'utf8'));
 const {publicKey}=generateKeyPairSync('ed25519');
 const broker=createBroker({manifest,context:{principal:'local-operator',environment:'test',tenant:'local'},approvalKey:publicKey,tools:createBuiltinRegistry(manifest)});
 const endpoint=process.env.AGENTKIT_MODEL_ENDPOINT;

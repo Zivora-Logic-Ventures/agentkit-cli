@@ -27,5 +27,8 @@
     "examples/",
     "README.md"
   ],
-  "exports": "./src/index.js"
+  "exports": "./src/index.js",
+  "dependencies": {
+    "yaml": "2.9.1"
+  }
 }
