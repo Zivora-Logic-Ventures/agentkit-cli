@@ -3,6 +3,7 @@ import { open, readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { validateManifest, runGuard, releaseGate, digest } from './core.js';
 import { capabilityOrder } from './graph.js';
+import { strictJson } from './json.js';
 import { runAdapter } from './adapter.js';
 import { createChatProvider } from './provider.js';
 const version=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;
@@ -31,7 +32,7 @@ async function readJson(path) {
     const buf=Buffer.alloc(2*1024*1024+1); let offset=0;
     while(offset<buf.length){const {bytesRead}=await f.read(buf,offset,buf.length-offset,null); if(!bytesRead)break; offset+=bytesRead;}
     if(offset===buf.length)throw new Error('Input exceeds limit');
-    return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,offset)));
+    return strictJson(new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,offset)));
   } finally { await f.close(); }
 }
 function emit(result,json) { console.log(JSON.stringify(result,null,json?0:2)); }

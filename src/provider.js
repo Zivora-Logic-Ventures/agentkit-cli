@@ -1,3 +1,4 @@
+import {strictJson} from './json.js';
 const incomplete=reason=>({status:'INCOMPLETE',reason});
 const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
 const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -19,7 +20,7 @@ export function createChatProvider({endpoint,model,apiKey,allowLoopbackHttp=fals
       if(!r.ok||!r.body){await r.body?.cancel();return incomplete('PROVIDER_HTTP_ERROR');}
       const reader=r.body.getReader();const chunks=[];let bytes=0;
       try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.length;if(bytes>maxResponseBytes){await reader.cancel();return incomplete('RESPONSE_TOO_LARGE');}chunks.push(value);}}finally{reader.releaseLock();}
-      const body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));
+      const body=strictJson(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)),{maxChars:maxResponseBytes});
       const c=body?.choices?.[0];if(!plain(body)||!Array.isArray(body.choices)||body.choices.length!==1||!plain(c)||c.finish_reason!=='stop'||!plain(c.message)||typeof c.message.content!=='string'||Object.hasOwn(c.message,'tool_calls')||Object.hasOwn(c.message,'function_call')||typeof body.model!=='string'||!body.model.length||body.model.length>256)return incomplete('UNSUPPORTED_RESPONSE');
       const u=body.usage;const usage=plain(u)&&int(u.prompt_tokens,0,Number.MAX_SAFE_INTEGER)&&int(u.completion_tokens,0,maxTokens)&&int(u.total_tokens,0,Number.MAX_SAFE_INTEGER)&&u.total_tokens===u.prompt_tokens+u.completion_tokens?{prompt_tokens:u.prompt_tokens,completion_tokens:u.completion_tokens,total_tokens:u.total_tokens}:null;
       if(!usage)return incomplete('USAGE_UNVERIFIED');

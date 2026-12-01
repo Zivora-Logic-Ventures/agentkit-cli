@@ -2,7 +2,7 @@
   "name": "@zivora/agentkit",
   "version": "1.0.0-dev.0",
   "private": true,
-  "description": "Zivora AgentKit — engineering foundation for production AI systems",
+  "description": "Zivora AgentKit — the command line for production AI systems",
   "type": "module",
   "bin": {
     "zai": "./src/cli.js"
@@ -13,7 +13,9 @@
   "scripts": {
     "test": "node --test",
     "check": "node --check src/core.js && node --check src/cli.js && node --test",
-    "pack:smoke": "node scripts/pack-smoke.mjs"
+    "pack:smoke": "node scripts/pack-smoke.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
+    "demo": "node examples/agent-demo.mjs"
   },
   "repository": {
     "type": "git",
