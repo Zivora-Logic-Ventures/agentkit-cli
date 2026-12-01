@@ -1,0 +1,28 @@
+# Architecture, compatibility and trust
+
+AgentKit is a standalone Node.js CLI and SDK. A generated application can call a model, authorize a proposed action, execute a registered tool and evaluate the result. No other Zivora product is required.
+
+## Execution boundaries
+
+| Boundary | Enforcement |
+|---|---|
+| Model output | Untrusted proposal; the host validates tool identity, exact arguments and policy before execution. |
+| Identity | Host-supplied context, or verified short-lived Ed25519 identity with an organization policy; OIDC requires trusted issuer and account mapping. |
+| Approvals | Signed, expiring approval bound to project, policy, identity and exact request. Use a persistent nonce store across restarts; PostgreSQL provides atomic replay protection across workers. |
+| Secrets | Encrypted envelopes; key management and credential issuance belong to the trusted host. |
+| Tool handlers | Registered by the trusted host; the broker is not a general-purpose OS sandbox. Network connectors require explicit destinations and credentials. |
+| Isolation | Offline Linux namespace sandbox with resource limits; unavailable isolation returns incomplete, never unrestricted execution. |
+| Evidence | Redacted signed records bind the run and input hashes. Signers and key custody must be trusted. |
+| Project changes | Managed files and lockfiles are hash-bound; journaled operations support rollback. User edits are not silently overwritten. |
+
+## Compatibility
+
+Node.js 22 and 24 are the qualification targets. The final release matrix covers Linux, macOS and Windows; isolated offline execution specifically requires Linux, usable user namespaces and util-linux. PostgreSQL application qualification uses PostgreSQL 16. Live inference uses OpenAI-compatible chat endpoints with structured text proposals. The offline demonstration requires neither a model key nor GPU.
+
+## Security scope
+
+The broker cannot constrain arbitrary code inside trusted registered handlers. Use least-privilege service accounts and operating-system isolation for untrusted execution. An accepted approval cannot be reused with altered arguments or identity. The model cannot grant itself a role or approval.
+
+Provider cost estimates use reported usage, not a billing guarantee. Rate limits in individual connectors are local to their instance. OpenAPI supports explicitly selected static GET and POST operations with required scalar schemas, not arbitrary OpenAPI documents. Source AST analysis covers JavaScript; unsupported syntax and incomplete history are reported rather than silently cleared. SPDX inventory does not invent license or download information. Evidence retention in physical storage and deployment infrastructure remain host responsibilities.
+
+See [CLI reference](CLI.md), [benchmarks](BENCHMARKS.md), [release verification](RELEASE.md) and [security reporting](../SECURITY.md). Qualification evidence identifies the exact tested commit and artifact; development results do not establish qualification of a later release.

@@ -160,6 +160,10 @@ See the [benchmark report](https://github.com/Zivora-Logic-Ventures/agentkit-cli
 
 PostgreSQL qualification also exercised 16 concurrent jobs and 32 concurrent approval claims without duplicate execution or replay. See the [benchmark report](docs/BENCHMARKS.md).
 
+## Architecture and compatibility
+
+See [architecture, supported environments and trust boundaries](docs/ARCHITECTURE.md), including the limits of broker isolation, provider cost estimates and dependency analysis.
+
 ## Development
 
 ```bash
