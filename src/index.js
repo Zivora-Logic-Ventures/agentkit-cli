@@ -20,3 +20,5 @@ export { createGovernedBroker, signIdentity, signOrganizationPolicy, verifyOrgan
 export { sealSecret, openSecret, rotateSecret } from './secrets.js';
 export { parseManifest } from './manifest.js';
 export { createHttpTool } from './http.js';
+export { createOidcIdentityExchange } from './oidc.js';
+export { createPostgresNonceStore, postgresNonceSchema } from './distributed.js';
