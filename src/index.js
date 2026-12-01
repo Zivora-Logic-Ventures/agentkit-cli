@@ -22,3 +22,4 @@ export { parseManifest } from './manifest.js';
 export { createHttpTool } from './http.js';
 export { createOidcIdentityExchange } from './oidc.js';
 export { createPostgresNonceStore, postgresNonceSchema } from './distributed.js';
+export { createApplication, runApplicationJob, createApplicationClient, applicationSchema } from './application.js';

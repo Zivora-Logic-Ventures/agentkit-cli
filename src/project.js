@@ -4,6 +4,7 @@ import {lstat,realpath,mkdir,writeFile,open,link,unlink} from 'node:fs/promises'
 import {join,resolve} from 'node:path';
 import {strictJson} from './json.js';
 import {digest} from './core.js';
+import {applicationTemplate,applicationFiles} from './app-template.js';
 const managed=['.gitignore','agentkit.yaml','package.json'];
 const marker='.agentkit-state.json';
 const sha=data=>createHash('sha256').update(data).digest('hex');
@@ -30,22 +31,22 @@ const result=await runAgent({broker,provider,messages:[{role:'user',content:'Use
 console.log(JSON.stringify(result,null,2));
 process.exitCode=result.status==='PASS'?0:3;
 `;
-function starterFiles(name,version){return {'.gitignore':'node_modules/\n.env\n.env.*\n!.env.example\n','agentkit.yaml':json({version:1,project:name,tools:[{id:'echo',environments:['test'],tenants:['local'],approval:'none'}]}),'package.json':json({name,private:true,version:'0.0.0',type:'module',scripts:{start:'node agent.mjs'},dependencies:{'zivora-agentkit':version}}),'agent.mjs':agent};}
+function starterFiles(name,version,application=false){const files= {'.gitignore':'node_modules/\n.env\n.env.*\n!.env.example\n','agentkit.yaml':json({version:1,project:name,tools:[{id:'echo',environments:['test'],tenants:['local'],approval:'none'}]}),'package.json':json({name,private:true,version:'0.0.0',type:'module',scripts:{start:'node agent.mjs'},dependencies:{'zivora-agentkit':version}}),'agent.mjs':agent};if(application){const pkg=JSON.parse(files['package.json']);pkg.dependencies.pg='8.16.3';Object.assign(pkg.scripts,{api:'node api.mjs',worker:'node worker.mjs','db:migrate':'node migrate.mjs'});files['package.json']=json(pkg);Object.assign(files,applicationTemplate());}return files;}
 // Exclusive creation: never replace existing files or clean up a directory on failure.
-export async function createProject(parent,name,version='1.0.0-dev.0'){
-  if(!validName(name)||typeof version!=='string'||!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version))throw Error('Invalid project name or version');
+export async function createProject(parent,name,version='1.0.0-dev.0',{application=false}={}){
+  if(typeof application!=='boolean'||!validName(name)||typeof version!=='string'||!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version))throw Error('Invalid project name or version');
   const base=await realpath(parent);if(!(await lstat(base)).isDirectory())throw Error('Invalid parent');
   const root=join(base,name);await mkdir(root,{mode:0o700});
-  const files=starterFiles(name,version);
+  const files=starterFiles(name,version,application);
   for(const [path,data] of Object.entries(files))await writeFile(join(root,path),data,{flag:'wx',mode:0o600});
-  const state={schema:1,project:name,files:managed.map(path=>({path,sha256:sha(files[path])})),userOwned:['agent.mjs']};
+  const state={schema:1,project:name,files:managed.map(path=>({path,sha256:sha(files[path])})),userOwned:['agent.mjs',...(application?applicationFiles:[])]};
   await writeFile(join(root,marker),json(state),{flag:'wx',mode:0o600});
   return {schema:1,status:'PASS',scope:'agentkit-starter',project:name,managed:state.files.map(x=>x.path),userOwned:state.userOwned};
 }
 async function projectInventory(path){
   const root=resolve(path),info=await lstat(root);if(!info.isDirectory()||info.isSymbolicLink())throw Error('Invalid project directory');
   const state=strictJson(new TextDecoder('utf-8',{fatal:true}).decode(await boundedFile(join(root,marker))));
-  if(!exact(state,['schema','project','files','userOwned'])||state.schema!==1||!validName(state.project)||!Array.isArray(state.files)||state.files.length!==managed.length||!Array.isArray(state.userOwned)||state.userOwned.length!==1||state.userOwned[0]!=='agent.mjs')throw Error('Invalid project state');
+  if(!exact(state,['schema','project','files','userOwned'])||state.schema!==1||!validName(state.project)||!Array.isArray(state.files)||state.files.length!==managed.length||!Array.isArray(state.userOwned)||![['agent.mjs'],['agent.mjs',...applicationFiles]].some(list=>digest(list)===digest(state.userOwned)))throw Error('Invalid project state');
   for(let i=0;i<managed.length;i++){const e=state.files[i];if(!exact(e,['path','sha256'])||e.path!==managed[i]||typeof e.sha256!=='string'||!/^[a-f0-9]{64}$/.test(e.sha256))throw Error('Invalid project state');}
   const files=[];for(const e of state.files){let status;try{status=sha(await boundedFile(join(root,e.path)))===e.sha256?'UNCHANGED':'CHANGED';}catch(err){status=err.code==='ENOENT'?'MISSING':'UNSAFE';}files.push({path:e.path,state:status});}
   return {root,state,report:{schema:1,status:files.every(x=>x.state==='UNCHANGED')?'PASS':'FAIL',scope:'managed-file-drift',project:state.project,files}};
@@ -53,7 +54,7 @@ async function projectInventory(path){
 export async function inspectProject(path){return (await projectInventory(path)).report;}
 async function prepareRepair(path,version){
   if(typeof version!=='string'||!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version))throw Error('Invalid version');
-  const {root,state,report}=await projectInventory(path),base=await realpath(root),files=starterFiles(state.project,version),restore=[],unresolved=[];
+  const {root,state,report}=await projectInventory(path),base=await realpath(root),files=starterFiles(state.project,version,state.userOwned.includes('api.mjs')),restore=[],unresolved=[];
   for(const entry of report.files){if(entry.state==='UNCHANGED')continue;const expected=state.files.find(e=>e.path===entry.path);if(entry.state==='MISSING'&&sha(files[entry.path])===expected.sha256)restore.push(entry.path);else unresolved.push({path:entry.path,state:entry.state});}
   const body={schema:1,scope:'missing-managed-file-repair',root:base,project:state.project,version,status:unresolved.some(e=>e.state!=='MISSING')?'FAIL':unresolved.length?'INCOMPLETE':'PASS',inventoryHash:digest(state),restore,unresolved};
   return {plan:{...body,id:digest(body)},root:base,files};

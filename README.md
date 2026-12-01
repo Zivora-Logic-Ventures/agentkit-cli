@@ -49,6 +49,8 @@ Your project includes an `agentkit.yaml` configuration file, an `agent.mjs` entr
 
 For an offline source demonstration, run `npm run demo` from the repository.
 
+For a PostgreSQL-backed application, use `zai new my-app --app`. The generated project includes a loopback HTTP API, authenticated job submission, database-backed queue, worker, local migration command and typed client. Follow the generated `APPLICATION.md` to configure database roles and a model.
+
 ## Command reference
 
 | Purpose | Commands |

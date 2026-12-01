@@ -4,7 +4,7 @@ Use `zai --help` to see options and `-j` or `--json` for machine-readable output
 
 | Command | Example |
 |---|---|
-| new | `zai new my-agent` |
+| new | `zai new my-agent`, `zai new my-app --app` |
 | add | `zai add tool text.uppercase --plan` |
 | doctor | `zai doctor --manifest agentkit.yaml` |
 | dev | `zai dev --plan`, `zai dev --trusted-local`, `zai dev --sandbox` |
