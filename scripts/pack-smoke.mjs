@@ -10,7 +10,7 @@ try {
   const supplied=process.argv[2];
   assert.ok(process.argv.length<=3,'Expected at most one tarball path');
   const artifact=supplied?resolve(supplied):join(tmp,JSON.parse(run(['pack','--json','--ignore-scripts','--pack-destination',tmp],process.cwd()))[0].filename);
-  const expected = ['README.md','examples/agentkit.yaml','examples/guard.json','examples/capabilities.json','examples/agent-demo.mjs','examples/invoice-app.mjs','package.json','src/cli.js','src/core.js','src/graph.js','src/broker.js','src/standalone.js','src/provider.js','src/agent.js','src/json.js','src/index.js','src/project.js','src/nonce.js','src/mcp.js','src/lifecycle.js','src/evaluation.js','src/trace.js','src/security.js','src/workflow.js','src/capabilities.js','src/sandbox.js','src/advisory.js','src/governance.js','src/secrets.js','src/manifest.js'];
+  const expected = ['README.md','examples/agentkit.yaml','examples/guard.json','examples/capabilities.json','examples/agent-demo.mjs','examples/invoice-app.mjs','package.json','src/cli.js','src/core.js','src/graph.js','src/broker.js','src/standalone.js','src/provider.js','src/agent.js','src/json.js','src/index.js','src/project.js','src/nonce.js','src/mcp.js','src/lifecycle.js','src/evaluation.js','src/trace.js','src/security.js','src/workflow.js','src/capabilities.js','src/sandbox.js','src/advisory.js','src/governance.js','src/secrets.js','src/manifest.js','src/http.js'];
   run(['install','--ignore-scripts','--no-audit','--no-fund','--no-package-lock','--prefix',tmp,artifact],process.cwd());
   const root=join(tmp,'node_modules','@zivora','agentkit');
   const pkg=JSON.parse(readFileSync(join(root,'package.json'),'utf8'));

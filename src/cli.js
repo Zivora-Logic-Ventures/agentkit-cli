@@ -26,7 +26,7 @@ Usage: zai <command> [options] [--json]
   trace --trace-file PATH  Verify and inspect a saved run trace
   doctor  Validate the YAML or JSON agentkit manifest
   guard   Evaluate synthetic policy cases (no real tool calls)
-  check, status  Report required release evidence; incomplete evidence blocks release
+  check, status  Report required release evidence; --artifact and --evidence verify a signed candidate
   graph   Order capabilities from --graph PATH
   plan, audit, sbom [--project PATH]  Native project operations
   audit --online  Query OSV using exact dependency names and versions
@@ -84,7 +84,7 @@ async function main() {
     if(p.length!==1||!v['trace-file']||Object.keys(v).some(k=>!['json','trace-file'].includes(k)))return 2;
     try{emit(await loadTrace(v['trace-file']),v.json);return 0;}catch{emit({schema:1,status:'FAIL',code:'INVALID_TRACE'},v.json);return 2;}
   }
-  if(cmd==='eval'||cmd==='ship'){
+  if(cmd==='eval'||cmd==='ship'||(['check','status'].includes(cmd)&&(v.artifact!==undefined||v.evidence!==undefined))){
     const required=cmd==='eval'?['trusted-local','driver','cases','model']:['artifact','evidence'];
     const permitted=[...required,'json','manifest',...(cmd==='eval'?['trials']:[])];
     if(p.length!==1||required.some(k=>!v[k])||Object.keys(v).some(k=>!permitted.includes(k)))return 2;

@@ -50,6 +50,7 @@ node src/cli.js graph --graph examples/capabilities.json -j
 - Model proposal loop with independent authorization, token and step budgets.
 - Repeated scenario evaluations, exact output and tool-call oracles, Wilson confidence intervals and per-case regression checks.
 - Strict JSON decoding, capability graph ordering and signed release evidence.
+- Operator-configured HTTP tools with fixed destinations, schema validation, request limits and idempotency keys for POST.
 - Operator-configured MCP tools over Streamable HTTP (2026-07-28 protocol), with bounded text responses and independent policy enforcement.
 - Native project planning, bounded source security checks and npm component and dependency inventory.
 - OpenAI-compatible text inference with explicit endpoint and credential configuration.

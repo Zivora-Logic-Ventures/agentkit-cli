@@ -19,3 +19,4 @@ export { scanAdvisories } from './advisory.js';
 export { createGovernedBroker, signIdentity, signOrganizationPolicy, verifyOrganizationPolicy } from './governance.js';
 export { sealSecret, openSecret, rotateSecret } from './secrets.js';
 export { parseManifest } from './manifest.js';
+export { createHttpTool } from './http.js';
