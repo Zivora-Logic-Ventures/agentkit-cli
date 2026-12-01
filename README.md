@@ -43,6 +43,14 @@ node src/cli.js graph --graph examples/capabilities.json -j
 - Version-checked LaunchStack and Toolip subprocess adapters.
 - OpenAI-compatible text inference with explicit endpoint and credential configuration.
 
+## SDK
+
+```js
+import { createBroker, createChatProvider, runAgent } from '@zivora/agentkit';
+```
+
+See [the executable invoice-agent example](examples/agent-demo.mjs) for the broker, tool schema, model proposals and authorization flow. Run `npm run demo` from a source checkout. The HTTP integration test exercises the same flow through a local OpenAI-compatible endpoint.
+
 ## Benchmarks and engineering
 
 [Measured benchmarks](docs/BENCHMARKS.md) · [Release procedure](docs/RELEASE.md) · [V1 acceptance epic](https://github.com/Zivora-Logic-Ventures/agentkit-cli/issues/1)

@@ -2,6 +2,8 @@
 
 Run `npm run benchmark` to reproduce the CPU-only core suite. [Raw samples and source hashes](../benchmarks/local-core.json).
 
+Baseline source: [`4ad115b`](https://github.com/Zivora-Logic-Ventures/agentkit-cli/commit/4ad115ba9c2d8cf8afa8c33ed0292a3ca5c4e61f27f0184e7babbe8247d51d25).
+
 Measured 2026-12-01T15:57:38.280Z · Node v22.16.0 · linux x64 · AMD EPYC 9V74 80-Core Processor · 5 visible logical CPUs · 5.81 GiB visible RAM.
 
 Three warmups and 30 measured repetitions per workload; sequential, in-process, assertions included. Peak RSS for the entire process: 133.3 MiB.
