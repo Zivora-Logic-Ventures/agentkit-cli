@@ -18,9 +18,22 @@ jobs:
         node: ['22', '24']
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+      - name: Fetch exact repository commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SHA" =~ ^[a-f0-9]{64}$ ]]; then format=sha256; elif [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]; then format=sha1; else exit 1; fi
+          git init --object-format="$format" .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git rev-parse --show-object-format)" == "$format" ]]
+          git config --local --unset-all credential.helper || true
+          git config --global --unset-all credential.https://github.com.helper || true
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
@@ -32,9 +45,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+      - name: Fetch exact repository commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SHA" =~ ^[a-f0-9]{64}$ ]]; then format=sha256; elif [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]; then format=sha1; else exit 1; fi
+          git init --object-format="$format" .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git rev-parse --show-object-format)" == "$format" ]]
+          git config --local --unset-all credential.helper || true
+          git config --global --unset-all credential.https://github.com.helper || true
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -58,9 +84,22 @@ jobs:
     needs: [test, live-inference]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+      - name: Fetch exact repository commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SHA" =~ ^[a-f0-9]{64}$ ]]; then format=sha256; elif [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]; then format=sha1; else exit 1; fi
+          git init --object-format="$format" .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git rev-parse --show-object-format)" == "$format" ]]
+          git config --local --unset-all credential.helper || true
+          git config --global --unset-all credential.https://github.com.helper || true
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

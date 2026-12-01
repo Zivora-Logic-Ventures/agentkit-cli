@@ -6,10 +6,10 @@ cleanup(){ if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid"
 trap cleanup EXIT
 mkdir -p evidence candidate "$work/bin" "$work/consumer/scripts" "$work/consumer/examples"
 archive=llama-b12606-bin-ubuntu-x64.tar.gz
-model=qwen2.5-0.5b-instruct-q4_k_m.gguf
+model=qwen2.5-1.5b-instruct-q4_k_m.gguf
 curl --fail --location --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' -o "$work/$archive" "https://github.com/ggml-org/llama.cpp/releases/download/b12606/$archive"
-curl --fail --location --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' -o "$work/$model" "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e/$model"
-(cd "$work"; printf '%s  %s\n' 23ad17d2052e35a7c0a16a7d84a46b3f44c0f90d8ef438e27712c1c158321024 "$archive" 74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db "$model" | sha256sum --check --strict)
+curl --fail --location --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' -o "$work/$model" "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/dd26da440ef0330c47919d1ecae0966d24022222/$model"
+(cd "$work"; printf '%s  %s\n' 23ad17d2052e35a7c0a16a7d84a46b3f44c0f90d8ef438e27712c1c158321024 "$archive" 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e "$model" | sha256sum --check --strict)
 tar -xzf "$work/$archive" -C "$work/bin"
 mapfile -t servers < <(find "$work/bin" -type f -name llama-server)
 [[ ${#servers[@]} == 1 ]]
