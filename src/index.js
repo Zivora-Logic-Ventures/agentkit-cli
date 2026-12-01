@@ -12,3 +12,4 @@ export { planUpgrade, applyUpgrade, rollbackUpgrade } from './lifecycle.js';
 export { evaluate, compareEvaluations } from './evaluation.js';
 export { saveTrace, loadTrace } from './trace.js';
 export { scanProject } from './security.js';
+export { evaluateDriver, verifyRelease, runLocalProject } from './workflow.js';

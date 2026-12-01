@@ -30,6 +30,9 @@ The offline demo runs an invoice agent through its tool broker, allowing an auth
 | `graph` | Order capability dependencies |
 | `plan`, `audit`, `dev --plan` | Native project planning, local audit and runtime preview |
 | `sbom` | Native npm lockfile component inventory |
+| `dev --trusted-local` | Execute an explicitly trusted local project with a bounded subprocess |
+| `eval --trusted-local` | Run repeated evaluations through an explicitly selected local driver |
+| `ship` | Verify signed evidence for the exact artifact and manifest |
 | `run` | Bounded text inference through an OpenAI-compatible endpoint |
 
 ```sh

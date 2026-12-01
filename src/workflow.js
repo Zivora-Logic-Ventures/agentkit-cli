@@ -1,0 +1,18 @@
+import {createHash} from 'node:crypto';
+import {open,lstat,realpath} from 'node:fs/promises';
+import {constants} from 'node:fs';
+import {resolve,join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {execFile} from 'node:child_process';
+import {digest,validateManifest,releaseGate} from './core.js';
+import {verifyEvidence} from './broker.js';
+import {evaluate} from './evaluation.js';
+import {strictJson} from './json.js';
+import {nativePlan} from './standalone.js';
+async function hashFile(path,limit){const s=await lstat(path);if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>limit)throw Error('Unsafe file');const f=await open(path,constants.O_RDONLY|(constants.O_NOFOLLOW??0));try{const st=await f.stat();if(st.dev!==s.dev||st.ino!==s.ino||!st.isFile()||st.nlink!==1||st.size!==s.size)throw Error('Changed file');const h=createHash('sha256'),buffer=Buffer.alloc(65536);let total=0;while(true){const {bytesRead}=await f.read(buffer,0,buffer.length,null);if(!bytesRead)break;total+=bytesRead;if(total>limit)throw Error('File too large');h.update(buffer.subarray(0,bytesRead));}const after=await f.stat();if(total!==s.size||after.mtimeMs!==st.mtimeMs||after.ctimeMs!==st.ctimeMs)throw Error('Changed file');return h.digest('hex');}finally{await f.close();}}
+// A driver is explicitly trusted local code, not a model-proposed module or sandbox.
+export async function evaluateDriver({manifest,corpus,driver,model,trials=3}){validateManifest(manifest);const path=resolve(driver);if(!/\.(?:mjs|js)$/.test(path))throw Error('Invalid driver');const hash=await hashFile(path,2097152);const {default:run}=await import(pathToFileURL(path).href);if(typeof run!=='function'||await hashFile(path,2097152)!==hash)throw Error('Invalid driver');return evaluate({corpus,identity:{model,config:digest({driverSha256:hash}),policy:digest(manifest)},run,trials});}
+export async function verifyRelease({manifest,artifact,evidence,publicKey}){validateManifest(manifest);const binding={project:manifest.project,manifestHash:digest(manifest),artifactSha256:await hashFile(artifact,536870912)};const verdict=publicKey?verifyEvidence(evidence,binding,publicKey):releaseGate({});return {...verdict,scope:'artifact-evidence-verification',binding};}
+// Trusted local development only. No inherited arbitrary environment, no shell, bounded output.
+// This is not OS isolation; do not run untrusted project code with this function.
+export async function runLocalProject(path,{timeoutMs=30000}={}){if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>120000)throw Error('Invalid timeout');const preview=await nativePlan(path,true);if(preview.status!=='PASS')return {status:'FAIL',scope:'trusted-local-process',reason:'PROJECT_DRIFT'};const cwd=await realpath(path),entry=join(cwd,'agent.mjs');const env={NO_COLOR:'1'};for(const name of ['AGENTKIT_MODEL_ENDPOINT','AGENTKIT_MODEL_NAME','AGENTKIT_MODEL_API_KEY'])if(process.env[name])env[name]=process.env[name];if(process.platform==='win32'&&process.env.SystemRoot)env.SystemRoot=process.env.SystemRoot;return new Promise(resolve=>execFile(process.execPath,[entry],{cwd,env,timeout:timeoutMs,maxBuffer:1048576,windowsHide:true,encoding:'utf8'},(error,stdout)=>{if(error){resolve({status:'INCOMPLETE',scope:'trusted-local-process',reason:'PROCESS_FAILED'});return;}try{const result=strictJson(stdout,{maxChars:1048576});if(!['PASS','FAIL','DENIED','INCOMPLETE'].includes(result?.status))throw Error('Invalid result');resolve({status:result.status,scope:'trusted-local-process'});}catch{resolve({status:'INCOMPLETE',scope:'trusted-local-process',reason:'INVALID_RESULT'});}}));}
