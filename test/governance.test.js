@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync} from 'node:crypto';
+import {createGovernedBroker,signIdentity} from '../src/governance.js';
+import {signApproval} from '../src/broker.js';
+import {digest} from '../src/core.js';
+const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+const approval=generateKeyPairSync('ed25519');
+const manifest={version:1,project:'invoice',tools:[{id:'read',environments:['test'],tenants:['a','b'],approval:'none'},{id:'delete',environments:['test'],tenants:['a'],approval:'required'}]};
+const policy={version:1,organization:'org',revision:1,roles:[{id:'reader',project:'invoice',environment:'test',tools:['read'],approvalRequired:[]}],memberships:[{principal:'alice',tenant:'a',roles:['reader']}]};
+const claims=extra=>({organization:'org',principal:'alice',tenant:'a',project:'invoice',environment:'test',issuedAt:Date.now(),expires:Date.now()+60000,...extra});
+const options=(overrides={})=>({manifest,organizationPolicy:policy,identity:signIdentity(claims(),privateKey),identityKey:publicKey,approvalKey:approval.publicKey,tools:{read:{schema:{},handler:async(_,ctx)=>({tenant:ctx.tenant})},delete:{schema:{},handler:async()=>({deleted:true})}},...overrides});
+test('signed identity and organization role constrain project tenant environment and registered tools',async()=>{const broker=createGovernedBroker(options());assert.deepEqual((await broker.invoke({tool:'read',args:{}})).value,{tenant:'a'});assert.equal((await broker.invoke({tool:'delete',args:{}})).status,'DENIED');});
+test('wrong tenant, project, environment, expired or tampered identity is rejected',()=>{for(const extra of [{tenant:'b'},{project:'other'},{environment:'prod'},{expires:Date.now()-1}])assert.throws(()=>createGovernedBroker(options({identity:signIdentity(claims(extra),privateKey)})));const signed=signIdentity(claims(),privateKey);signed.payload.tenant='b';assert.throws(()=>createGovernedBroker(options({identity:signed})));});
+test('organization approval restriction can tighten but cannot weaken manifest and binds revision',async()=>{const org={...policy,roles:[{...policy.roles[0],tools:['read','delete'],approvalRequired:['read']}]};const opts=options({organizationPolicy:org,nonceStore:{consume:async()=>true}});const a=createGovernedBroker(opts);assert.equal((await a.invoke({tool:'read',args:{}})).status,'DENIED');assert.equal((await a.invoke({tool:'delete',args:{}})).status,'DENIED');const b=createGovernedBroker({...opts,organizationPolicy:{...org,revision:2}});assert.notEqual(a.policyHash,b.policyHash);const req={tool:'read',args:{}};const proof=signApproval({project:'invoice',policyHash:a.policyHash,contextHash:digest({principal:'alice',environment:'test',tenant:'a'}),requestHash:digest(req),nonce:'n1',expires:Date.now()+10000},approval.privateKey);assert.equal((await b.invoke(req,proof)).status,'DENIED');assert.equal((await a.invoke(req,proof)).status,'PASS');});
+test('no persistent approval store means no approval-required governed broker',()=>{const org={...policy,roles:[{...policy.roles[0],tools:['delete']}]};assert.throws(()=>createGovernedBroker(options({organizationPolicy:org})));});

@@ -85,6 +85,10 @@ See [the executable invoice-agent example](examples/agent-demo.mjs) for the brok
 
 The [invoice application](examples/invoice-app.mjs) uses SQLite, parameterized queries, tenant-scoped tool execution and approval-protected deletion. Final qualification runs the packed SDK with a CPU-hosted language model against this application. The runtime and model downloads are revision- and checksum-pinned; no GPU or model API key is required.
 
+## Organization governance and advisory checks
+
+The SDK supports signed, short-lived identity assertions, project/environment-scoped roles, tenant membership and revision-bound approvals. Use an authenticated host and a persistent approval store. `zai audit --online` explicitly opts in to OSV lookups of exact npm dependency names and versions; partial results do not count as a clean audit.
+
 ## Benchmarks and engineering
 
 [Measured benchmarks](docs/BENCHMARKS.md) · [Release procedure](docs/RELEASE.md) · [V1 acceptance epic](https://github.com/Zivora-Logic-Ventures/agentkit-cli/issues/1)

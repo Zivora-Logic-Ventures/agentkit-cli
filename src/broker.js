@@ -13,8 +13,10 @@ function boundedInt(n,min,max){if(!Number.isSafeInteger(n)||n<min||n>max)throw E
 function validateArgs(args,schema){return exact(args,Object.keys(schema))&&Object.entries(schema).every(([k,t])=>typeof args[k]===t&&(t!=='string'||args[k].length<=4096)&&(t!=='number'||Number.isFinite(args[k])));}
 // Host registers trusted handlers and authenticated context. This broker is NOT an OS sandbox.
 // Use a trusted nonce store for replay protection across broker restarts.
-export function createBroker({manifest,context,tools,approvalKey,maxCalls=100,maxConcurrent=4,timeoutMs=5000,nonceStore}){
+export function createBroker({manifest,context,tools,approvalKey,maxCalls=100,maxConcurrent=4,timeoutMs=5000,nonceStore,authorityBinding}){
   const policy=compilePolicy(manifest),project=manifest.project;
+  if(authorityBinding!==undefined&&(typeof authorityBinding!=='string'||! /^[a-f0-9]{64}$/.test(authorityBinding)))throw Error('Invalid authority binding');
+  const policyHash=authorityBinding===undefined?policy.hash:digest({policyHash:policy.hash,authorityBinding});
   if(!exact(context,['principal','environment','tenant'])||!Object.values(context).every(identifier)||!plain(tools))throw Error('Invalid trusted configuration');
   const ctx=Object.freeze({...context}),contextHash=digest(ctx),publicKey=key(approvalKey);
   if(nonceStore!==undefined&&typeof nonceStore?.consume!=='function')throw Error('Invalid nonce store');
@@ -34,7 +36,7 @@ export function createBroker({manifest,context,tools,approvalKey,maxCalls=100,ma
       if(decision.reason!=='APPROVAL_REQUIRED')return denied(decision.reason);
       if(!authentic('agentkit-approval-v1',approval,publicKey))return denied('INVALID_APPROVAL');
       const p=approval.payload,now=Date.now();
-      if(!exact(p,['project','policyHash','contextHash','requestHash','nonce','expires'])||p.project!==project||p.policyHash!==policy.hash||p.contextHash!==contextHash||p.requestHash!==requestHash||!identifier(p.nonce)||!Number.isSafeInteger(p.expires)||p.expires<=now||p.expires>now+300000||used.has(p.nonce))return denied('APPROVAL_SCOPE_OR_REPLAY');
+      if(!exact(p,['project','policyHash','contextHash','requestHash','nonce','expires'])||p.project!==project||p.policyHash!==policyHash||p.contextHash!==contextHash||p.requestHash!==requestHash||!identifier(p.nonce)||!Number.isSafeInteger(p.expires)||p.expires<=now||p.expires>now+300000||used.has(p.nonce))return denied('APPROVAL_SCOPE_OR_REPLAY');
       nonce=p.nonce;expires=p.expires;
     }
     if(active>=maxConcurrent||calls>=maxCalls)return {status:'INCOMPLETE',reason:'BUDGET_EXHAUSTED'};
@@ -48,9 +50,9 @@ export function createBroker({manifest,context,tools,approvalKey,maxCalls=100,ma
     const timeout=new Promise(resolve=>{timer=setTimeout(()=>{controller.abort();resolve({status:'INCOMPLETE',reason:'TIMEOUT'});},timeoutMs);});
     const result=await Promise.race([execution,timeout]);clearTimeout(timer);
     // No raw arguments, approval, or exception text in the audit trace. Value is for the authorized caller only.
-    return {...result,trace:{tool:toolId,decisionId:decision.id,policyHash:policy.hash,requestHash,status:result.status}};
+    return {...result,trace:{tool:toolId,decisionId:decision.id,policyHash,requestHash,status:result.status}};
   }
-  return Object.freeze({policyHash:policy.hash,invoke});
+  return Object.freeze({policyHash,invoke});
 }
 export async function evaluateFixtures(broker,cases){
   if(!Array.isArray(cases)||cases.length>10000)throw Error('Invalid evaluation corpus');

@@ -8,6 +8,7 @@ on:
         default: false
 permissions:
   contents: read
+  issues: read
 jobs:
   test:
     strategy:
@@ -46,6 +47,12 @@ jobs:
           path: evidence/live-inference.json
           if-no-files-found: warn
           retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpu-tested-package
+          path: candidate/*.tgz
+          if-no-files-found: error
+          retention-days: 14
   candidate:
     if: inputs.release && github.ref == 'refs/heads/main'
     needs: [test, live-inference]
@@ -58,12 +65,25 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      # Intentionally fails until full release acceptance is implemented.
-      - run: npm run release:verify
-      - run: |
-          node -e 'const p=require("./package.json"); if(p.private!==false||p.version!=="1.0.0"||!p.license||p.license==="UNLICENSED")process.exit(1)'
-          mkdir -p candidate
-          npm pack --ignore-scripts --pack-destination candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: cpu-tested-package
+          path: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: live-inference-evidence
+          path: evidence
+      - name: Verify acceptance ledger and exact CPU-tested artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for n in $(seq 2 23); do gh api "repos/$GITHUB_REPOSITORY/issues/$n" --jq '{number,state,state_reason}'; done | jq -s . > evidence/issues.json
+          shopt -s nullglob
+          packages=(candidate/*.tgz)
+          [[ ${#packages[@]} -eq 1 ]]
+          npm run release:verify -- "${packages[0]}" evidence/live-inference.json evidence/issues.json
+          npm run pack:smoke -- "${packages[0]}"
           cd candidate
           sha256sum *.tgz > SHA256SUMS
       - uses: actions/upload-artifact@v4

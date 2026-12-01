@@ -28,6 +28,7 @@ Usage: zai <command> [options] [--json]
   check, status  Report required release evidence; incomplete evidence blocks release
   graph   Order capabilities from --graph PATH
   plan, audit, sbom [--project PATH]  Native project operations
+  audit --online  Query OSV using exact dependency names and versions
   dev --plan [--project PATH]  Preview local runtime
   dev --trusted-local [--project PATH]  Run trusted local agent
   dev --sandbox [--project PATH]  Run offline in Linux namespaces
@@ -56,7 +57,7 @@ async function readJson(path) {
 function emit(result,json) { console.log(JSON.stringify(result,null,json?0:2)); }
 async function main() {
   let parsed;
-  try { parsed=parseArgs({allowPositionals:true,options:{manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},'trace-file':{type:'string'},'trusted-local':{type:'boolean'},sandbox:{type:'boolean'},finalize:{type:'boolean'},'recover-lock':{type:'boolean'},driver:{type:'string'},model:{type:'string'},trials:{type:'string'},artifact:{type:'string'},evidence:{type:'string'},cases:{type:'string'},graph:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
+  try { parsed=parseArgs({allowPositionals:true,options:{manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},'trace-file':{type:'string'},'trusted-local':{type:'boolean'},sandbox:{type:'boolean'},online:{type:'boolean'},finalize:{type:'boolean'},'recover-lock':{type:'boolean'},driver:{type:'string'},model:{type:'string'},trials:{type:'string'},artifact:{type:'string'},evidence:{type:'string'},cases:{type:'string'},graph:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
   const {values:v,positionals:p}=parsed;
   if(v.help||!process.argv.slice(2).length){console.log(help);return 0;}
   if(v.version&&!p.length){console.log(version);return 0;}
@@ -89,12 +90,12 @@ async function main() {
     try{const manifest=await readJson(v.manifest??'agentkit.yaml');const result=cmd==='eval'?await evaluateDriver({manifest,corpus:await readJson(v.cases),driver:v.driver,model:v.model,trials:v.trials===undefined?3:Number(v.trials)}):await verifyRelease({manifest,artifact:v.artifact,evidence:await readJson(v.evidence),publicKey:process.env.AGENTKIT_RELEASE_PUBLIC_KEY});emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:3;}catch{emit({schema:1,status:'FAIL',code:'WORKFLOW_INPUT_INVALID'},v.json);return 2;}
   }
   if(['plan','audit','sbom','dev'].includes(cmd)){
-    if(p.length!==1||Object.keys(v).some(k=>!['json','project',...(cmd==='dev'?['plan','trusted-local','sandbox']:[])].includes(k))||(cmd==='dev'&&(['plan','trusted-local','sandbox'].filter(k=>v[k]).length!==1)))return 2;
-    try{const root=v.project??process.cwd();const result=cmd==='audit'?await nativeAudit(root):cmd==='sbom'?await nativeSbom(root):cmd==='dev'&&v.sandbox?await runSandboxProject(root):cmd==='dev'&&v['trusted-local']?await runLocalProject(root):await nativePlan(root,cmd==='dev');emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:3;}catch{emit({schema:1,status:'FAIL',code:'NATIVE_PROJECT_OPERATION_FAILED'},v.json);return 2;}
+    if(p.length!==1||Object.keys(v).some(k=>!['json','project',...(cmd==='dev'?['plan','trusted-local','sandbox']:cmd==='audit'?['online']:[])].includes(k))||(cmd==='dev'&&(['plan','trusted-local','sandbox'].filter(k=>v[k]).length!==1)))return 2;
+    try{const root=v.project??process.cwd();const result=cmd==='audit'?await nativeAudit(root,{online:v.online??false}):cmd==='sbom'?await nativeSbom(root):cmd==='dev'&&v.sandbox?await runSandboxProject(root):cmd==='dev'&&v['trusted-local']?await runLocalProject(root):await nativePlan(root,cmd==='dev');emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:3;}catch{emit({schema:1,status:'FAIL',code:'NATIVE_PROJECT_OPERATION_FAILED'},v.json);return 2;}
   }
   const allowed={doctor:[],guard:['cases'],check:[],status:[],graph:['graph'],run:['provider','messages']};
   const specific=['cases','graph','provider','messages','plan'];
-  if(['trusted-local','sandbox','driver','model','trials','artifact','evidence','finalize','recover-lock'].some(k=>v[k]!==undefined)||v['trace-file']!==undefined||v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
+  if(['trusted-local','sandbox','online','driver','model','trials','artifact','evidence','finalize','recover-lock'].some(k=>v[k]!==undefined)||v['trace-file']!==undefined||v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
   if(['graph','run'].includes(cmd)){
     let result;
     try{
