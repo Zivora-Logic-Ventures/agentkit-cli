@@ -1,13 +1,13 @@
 # Releases
 
-AgentKit is distributed through [npm](https://www.npmjs.com/package/@zivora/agentkit) and [GitHub Releases](https://github.com/Zivora-Logic-Ventures/agentkit-cli/releases).
+AgentKit is distributed through [npm](https://www.npmjs.com/package/zivora-agentkit) and [GitHub Releases](https://github.com/Zivora-Logic-Ventures/agentkit-cli/releases).
 
 ## Verify an installation
 
 ```bash
-npm view @zivora/agentkit@1.0.0 dist.integrity
-npm view @zivora/agentkit@1.0.0 dist.attestations --json
-npm install @zivora/agentkit@1.0.0
+npm view zivora-agentkit@1.0.0 dist.integrity
+npm view zivora-agentkit@1.0.0 dist.attestations --json
+npm install zivora-agentkit@1.0.0
 npm audit signatures
 npx zai --version
 ```

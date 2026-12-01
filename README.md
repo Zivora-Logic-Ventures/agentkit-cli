@@ -1,13 +1,13 @@
 # AgentKit CLI
 
 [![GitHub release](https://img.shields.io/github/v/release/Zivora-Logic-Ventures/agentkit-cli?display_name=tag)](https://github.com/Zivora-Logic-Ventures/agentkit-cli/releases)
-[![npm version](https://img.shields.io/npm/v/@zivora/agentkit?logo=npm&logoColor=white)](https://www.npmjs.com/package/@zivora/agentkit)
+[![npm version](https://img.shields.io/npm/v/zivora-agentkit?logo=npm&logoColor=white)](https://www.npmjs.com/package/zivora-agentkit)
 [![Node.js](https://img.shields.io/badge/Node.js-22%20%7C%2024-339933?logo=node.js&logoColor=white)](#requirements)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 Build, test, secure and manage AI applications from your terminal. AgentKit is a standalone CLI and JavaScript SDK for connecting models to tools, controlling what agents can do, evaluating their behaviour and managing projects as they change.
 
-**Version 1.0.0** · [Releases](https://github.com/Zivora-Logic-Ventures/agentkit-cli/releases) · [npm package](https://www.npmjs.com/package/@zivora/agentkit) · [Documentation](https://github.com/Zivora-Logic-Ventures/agentkit-cli/tree/dev/v1/docs)
+**Version 1.0.0** · [Releases](https://github.com/Zivora-Logic-Ventures/agentkit-cli/releases) · [npm package](https://www.npmjs.com/package/zivora-agentkit) · [Documentation](https://github.com/Zivora-Logic-Ventures/agentkit-cli/tree/dev/v1/docs)
 
 ## Requirements
 
@@ -20,7 +20,7 @@ Build, test, secure and manage AI applications from your terminal. AgentKit is a
 The versioned npm installation command for the v1.0.0 release is:
 
 ```bash
-npm install --global @zivora/agentkit@1.0.0
+npm install --global zivora-agentkit@1.0.0
 zai --version
 ```
 
@@ -133,7 +133,7 @@ import {
   createBroker,
   createChatProvider,
   runAgent
-} from '@zivora/agentkit';
+} from 'zivora-agentkit';
 ```
 
 The [examples](https://github.com/Zivora-Logic-Ventures/agentkit-cli/tree/dev/v1/examples) show how to register tools, run an agent and protect sensitive operations with approvals. AgentKit does not require another Zivora product.
