@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync} from 'node:crypto';
+import {createBroker,signApproval} from '../src/broker.js';
+import {digest} from '../src/core.js';
+const primary=generateKeyPairSync('ed25519'),second=generateKeyPairSync('ed25519');
+const context={tenant:'a',environment:'test',principal:'alice'};
+const manifest={version:1,project:'demo',tools:[{id:'read',environments:['test'],tenants:['a'],approval:'none'},{id:'write',environments:['test'],tenants:['a'],approval:'required'}]};
+const request={tool:'write',args:{path:'safe.txt'}};
+const policy={version:1,project:'demo',rules:[{tool:'read',args:{path:['safe.txt']}},{tool:'write',args:{path:['safe.txt']}}]};
+const setup=(opts={})=>{let calls=0;const seen=new Set();const handler=async()=>{calls++;return {ok:true};};const broker=createBroker({manifest,context,approvalKey:primary.publicKey,approvalQuorum:{keys:[primary.publicKey,second.publicKey],threshold:2},argumentPolicy:policy,nonceStore:{consume:async c=>{const h=digest(c);if(seen.has(h))return false;seen.add(h);return true;}},tools:{read:{schema:{path:'string'},handler},write:{schema:{path:'string'},handler}},...opts});return {broker,calls:()=>calls};};
+const proof=(b,req=request)=>{const payload={project:'demo',policyHash:b.policyHash,contextHash:digest(context),requestHash:digest(req),nonce:'one',expires:Date.now()+10000};return [signApproval(payload,primary.privateKey),signApproval(payload,second.privateKey)];};
+test('approval quorum requires independent matching signers and rejects replay',async()=>{const {broker,calls}=setup();const a=proof(broker);for(const x of [a[0],[a[0],a[0]],[a[0],proof(broker,{tool:'write',args:{path:'other'}})[1]]])assert.equal((await broker.invoke(request,x)).status,'DENIED');assert.equal((await broker.invoke(request,a)).status,'PASS');assert.equal((await broker.invoke(request,a)).status,'DENIED');assert.equal(calls(),1);});
+test('argument policy defaults to deny and applies before approval, including unapproved tools',async()=>{const {broker,calls}=setup();const read={tool:'read',args:{path:'../private'}};assert.equal((await broker.invoke(read)).status,'DENIED');const bad={tool:'write',args:{path:'other'}};assert.equal((await broker.invoke(bad,proof(broker,bad))).status,'DENIED');assert.equal((await broker.invoke({tool:'read',args:{path:'safe.txt'}})).status,'PASS');assert.equal(calls(),1);});
+test('quorum requires durable storage, distinct keys and immutable policy scope',async()=>{assert.throws(()=>setup({nonceStore:undefined}));assert.throws(()=>setup({approvalQuorum:{keys:[primary.publicKey,primary.publicKey],threshold:2}}));const p=structuredClone(policy),{broker}=setup({argumentPolicy:p});p.rules[0].args.path.push('other');assert.equal((await broker.invoke({tool:'read',args:{path:'other'}})).status,'DENIED');assert.notEqual(broker.policyHash,setup({argumentPolicy:{...policy,rules:policy.rules.slice(1)}}).broker.policyHash);});
+test('identity expiry during durable approval consumption prevents execution',async()=>{const {broker,calls}=setup({authorizedUntil:Date.now()+50,nonceStore:{consume:async()=>{await new Promise(r=>setTimeout(r,100));return true;}}});assert.equal((await broker.invoke(request,proof(broker))).status,'DENIED');assert.equal(calls(),0);});
