@@ -19,3 +19,7 @@ Three warmups and 30 measured repetitions per workload; sequential in-process, a
 | NATIVE-03 | Journaled native capability plan/apply/rollback | 14.691 | 27.101 | 37.532 |
 
 All workload assertions succeeded. Guard cases contain 5,000 allowed and 5,000 denied operations. The source scan corpus contains 100 known dynamic-evaluation findings. The SBOM corpus contains 10,000 resolved components and 10,001 graph nodes. Agent execution uses deterministic model fixtures and excludes external inference latency. These measurements cover the enumerated workloads; full PERF/SEC/REL acceptance is tracked in [issue #18](https://github.com/Zivora-Logic-Ventures/agentkit-cli/issues/18).
+
+## Real CPU inference qualification
+
+The manual qualification workflow runs `scripts/cpu-model-ci.sh` on Ubuntu 24.04 using llama.cpp b12606 and the official Qwen2.5-0.5B-Instruct Q4_K_M model (revision `6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e`, Apache-2.0). Both downloads are SHA-256 checked. The packed SDK performs ten real structured-output trials and ten invoice-agent trials against a real SQLite database. Evidence includes model and binary digests, source commit, hardware, individual samples, latency percentiles, token counts and end-to-end completion-token throughput. A non-PASS result blocks the candidate. No inference measurements are reported until the manual job actually runs. This replaces GPU/NIM-dependent qualification; it does not benchmark GPU speed or streaming TTFT.

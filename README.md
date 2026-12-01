@@ -81,6 +81,10 @@ import { createBroker, createChatProvider, runAgent } from '@zivora/agentkit';
 
 See [the executable invoice-agent example](examples/agent-demo.mjs) for the broker, tool schema, model proposals and authorization flow. Run `npm run demo` from a source checkout. The HTTP integration test exercises the same flow through a local OpenAI-compatible endpoint.
 
+## Database-backed agent
+
+The [invoice application](examples/invoice-app.mjs) uses SQLite, parameterized queries, tenant-scoped tool execution and approval-protected deletion. Final qualification runs the packed SDK with a CPU-hosted language model against this application. The runtime and model downloads are revision- and checksum-pinned; no GPU or model API key is required.
+
 ## Benchmarks and engineering
 
 [Measured benchmarks](docs/BENCHMARKS.md) · [Release procedure](docs/RELEASE.md) · [V1 acceptance epic](https://github.com/Zivora-Logic-Ventures/agentkit-cli/issues/1)

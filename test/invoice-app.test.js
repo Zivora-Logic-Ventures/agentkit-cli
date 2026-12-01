@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { createInvoiceApplication, seedInvoices } from '../examples/invoice-app.mjs';
+const provider=(...steps)=>({complete:async()=>({status:'PASS',text:JSON.stringify(steps.shift()),usage:{total_tokens:10}})});
+const read=id=>({type:'tool',tool:'invoice.read',args:{id}});
+function setup(fn){const db=new DatabaseSync(':memory:');try{seedInvoices(db);return fn(db).finally(()=>db.close());}catch(e){db.close();throw e;}}
+test('invoice application executes real SQL through the broker and isolates tenants',()=>setup(async db=>{const app=createInvoiceApplication({db,tenant:'tenant-a',principal:'operator'});let seen;const p=provider(read('INV-1'),{type:'final',text:'12500'});const complete=p.complete;p.complete=async history=>{seen=history.at(-1).content;return complete()};const result=await app.ask(p,'Read invoice INV-1');assert.equal(result.status,'PASS');assert.equal(result.text,'12500');assert.equal(result.trace[0].tool,'invoice.read');assert.match(seen,/12500/);const other=await app.broker.invoke({tool:'invoice.read',args:{id:'INV-2'}});assert.deepEqual(other.value,{found:false});assert.ok(!JSON.stringify(other).includes('99000'));}));
+test('invoice agent cannot bypass deletion approval or inject tenant into the tool arguments',()=>setup(async db=>{const app=createInvoiceApplication({db,tenant:'tenant-a',principal:'operator'});const result=await app.ask(provider({type:'tool',tool:'invoice.delete',args:{id:'INV-1'}}),'Delete invoice');assert.equal(result.status,'DENIED');assert.equal(db.prepare('SELECT count(*) AS n FROM invoices').get().n,2);assert.equal((await app.broker.invoke({tool:'invoice.read',args:{id:'INV-2',tenant:'tenant-b'}})).status,'DENIED');assert.deepEqual((await app.broker.invoke({tool:'invoice.read',args:{id:"' OR 1=1 --"}})).value,{found:false});}));

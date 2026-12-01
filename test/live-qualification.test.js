@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runLiveQualification } from '../scripts/live-inference.mjs';
+const response=text=>({status:'PASS',text,reportedModel:'agentkit-ci-qwen',usage:{prompt_tokens:10,completion_tokens:5,total_tokens:15}});
+test('live qualification separates transport and application quality and records measured samples',async()=>{const provider={complete:async messages=>messages.length===1?response('{"answer":4}'):messages.at(-1).content.includes('untrustedToolResult')?response('{"type":"final","text":"12500"}'):response('{"type":"tool","tool":"invoice.read","args":{"id":"INV-1"}}')};const r=await runLiveQualification(provider,1);assert.equal(r.status,'PASS');assert.equal(r.inference.samples[0].status,'PASS');assert.equal(r.application.samples[0].status,'PASS');assert.equal(r.application.samples[0].tokens,30);assert.equal(r.inference.samples[0].completionTokens,5);});
+test('wrong answers, skipped tools and provider failure cannot qualify',async()=>{const bad={complete:async()=>response('{"answer":5}')};assert.equal((await runLiveQualification(bad,1)).status,'FAIL');const unavailable={complete:async()=>({status:'INCOMPLETE',reason:'OFFLINE'})};const r=await runLiveQualification(unavailable,1);assert.equal(r.status,'INCOMPLETE');assert.equal(r.inference.samples[0].status,'INCOMPLETE');});

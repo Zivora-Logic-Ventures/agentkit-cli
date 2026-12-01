@@ -101,7 +101,7 @@ async function main() {
       if(cmd==='graph')result={schema:1,status:'PASS',scope:'capability-order-only',order:capabilityOrder(await readJson(v.graph))};
       else if(cmd==='run'){
         const config=await readJson(v.provider),messages=await readJson(v.messages);
-        if(!config||Object.getPrototypeOf(config)!==Object.prototype||Object.keys(config).some(k=>!['endpoint','model','allowLoopbackHttp','maxTokens','timeoutMs','maxResponseBytes'].includes(k)))throw Error('Invalid provider config');
+        if(!config||Object.getPrototypeOf(config)!==Object.prototype||Object.keys(config).some(k=>!['endpoint','model','allowLoopbackHttp','maxTokens','timeoutMs','maxResponseBytes','temperature','jsonMode'].includes(k)))throw Error('Invalid provider config');
         result=await createChatProvider({...config,apiKey:process.env.AGENTKIT_MODEL_API_KEY}).complete(messages);
       }
     }catch{emit({schema:1,status:'FAIL',code:'INVALID_INPUT'},v.json);return 2;}

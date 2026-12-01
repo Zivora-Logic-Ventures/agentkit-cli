@@ -26,9 +26,29 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check
       - run: npm run pack:smoke
+  live-inference:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: bash scripts/cpu-model-ci.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-inference-evidence
+          path: evidence/live-inference.json
+          if-no-files-found: warn
+          retention-days: 14
   candidate:
     if: inputs.release && github.ref == 'refs/heads/main'
-    needs: test
+    needs: [test, live-inference]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
