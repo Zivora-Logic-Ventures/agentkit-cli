@@ -48,3 +48,7 @@ Release verification uses `AGENTKIT_RELEASE_PUBLIC_KEY` supplied by your trusted
 ## Provider settings
 
 The provider JSON supports `maxTotalTokens`, `requireModelMatch`, `maxRetries` (0–2, only HTTP 429), `timeoutMs`, `maxTokens`, `temperature` and `jsonMode`. Optional estimated cost control requires all three integer fields: `maxCostMicros`, `inputMicrosPerToken` and `outputMicrosPerToken`. Costs are estimates from returned usage, in millionths of the configured currency unit; they are not a provider billing cap. SDK callers can pass an AbortSignal to `complete` and `discover`. Discovery reports the provider's advertised model IDs, not verified model weights or feature support.
+
+## Signed run evidence
+
+The SDK can create, sign, store and verify a redacted execution graph with exact source, lockfile, tool, model, policy, configuration and corpus hashes. Supply those hashes from your trusted build and evaluation environment. `zai trace --trace-file RUN.json --binding BINDING.json` verifies signed evidence with `AGENTKIT_TRACE_PUBLIC_KEY`. Expired evidence is incomplete. Hosts and telemetry receivers must enforce physical retention and deletion. `exportRunEvidence` sends verified OTLP/HTTP JSON logs to an explicitly configured endpoint; incomplete receiver acceptance does not pass. No prompt, completion text, tool argument or credential is exported. Tool timings are not invented.
