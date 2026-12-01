@@ -1,0 +1,46 @@
+# Command reference
+
+Use `zai --help` to see options and `-j` or `--json` for machine-readable output. Paths are relative to your working directory.
+
+| Command | Example |
+|---|---|
+| new | `zai new my-agent` |
+| add | `zai add tool text.uppercase --plan` |
+| doctor | `zai doctor --manifest agentkit.yaml` |
+| dev | `zai dev --plan`, `zai dev --trusted-local`, `zai dev --sandbox` |
+| run | `zai run --provider provider.json --messages messages.json` |
+| eval | `zai eval --trusted-local --driver driver.mjs --cases cases.json --model model --trials 3` |
+| guard | `zai guard --cases cases.json` |
+| audit | `zai audit --online --project .` |
+| trace | `zai trace --trace-file trace.json` |
+| graph | `zai graph --graph capabilities.json` |
+| plan | `zai plan --project .` |
+| diff | `zai diff --project .` |
+| up | `zai up --project . --target 1.0.1 --plan` |
+| apply | `zai apply --project . --plan-file plan.json` |
+| fix | `zai fix --project . --plan` |
+| rollback | `zai rollback --project .` |
+| sbom | `zai sbom --project .` |
+| check | `zai check --artifact app.tgz --evidence proof.json` |
+| status | `zai status --artifact app.tgz --evidence proof.json` |
+| ship | `zai ship --artifact app.tgz --evidence proof.json` |
+
+## Changes
+
+Save a plan using `-j` and redirect output to a file before applying it. For an npm lockfile upgrade, pass the same resolved file with `--lockfile PATH` to both `up` and `apply`. Install resolved dependencies separately using `npm ci --ignore-scripts`. Use `apply --project . --finalize` to accept a completed change, or `rollback --project .` to revert it. The `rollback --project . --recover-lock` option recovers a verified dead local process lock.
+
+For repair, save a `fix --project . --plan -j` result and pass it to `fix --project . --plan-file PATH`.
+
+## Execution and evidence
+
+Live inference sends messages to the configured provider. The `run` provider configuration is JSON; use an HTTPS `endpoint` and `model` and set the API key in your environment. A numeric loopback HTTP endpoint requires explicit opt-in. Trusted evaluation drivers execute local code. The offline Linux sandbox does not contact providers.
+
+Release verification uses `AGENTKIT_RELEASE_PUBLIC_KEY` supplied by your trusted environment. Missing or incomplete evidence blocks the gate.
+
+| Exit code | Meaning |
+|---:|---|
+| 0 | Successful operation |
+| 1 | Failed check or operation |
+| 2 | Invalid input |
+| 3 | Incomplete result |
+| 5 | Internal error |
