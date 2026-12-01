@@ -144,9 +144,124 @@ jobs:
           path: candidate/*.tgz
           if-no-files-found: error
           retention-days: 14
+  security-sbom:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fetch exact source
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SHA" =~ ^[a-f0-9]{64}$ ]]; then format=sha256; elif [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]; then format=sha1; else exit 1; fi
+          git init --object-format="$format" .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: mkdir -p evidence
+      - name: Full source tests and package smoke
+        run: |
+          set -o pipefail
+          npm run check 2>&1 | tee evidence/test.log
+          npm run pack:smoke 2>&1 | tee evidence/pack.log
+      - name: Registry advisories and signatures
+        run: |
+          set -o pipefail
+          npm audit --omit=dev --audit-level=high --json | tee evidence/npm-audit.json
+          npm audit signatures | tee evidence/npm-signatures.txt
+      - name: Verify actual OSV response and declared dependency policy
+        run: |
+          node --input-type=module - <<'JS'
+          import {scanAdvisories,checkDependencyPolicy,resolveNpmLockfile} from './src/index.js';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const policy=checkDependencyPolicy(JSON.parse(readFileSync('package-lock.json','utf8')));
+          const known=await scanAdvisories([{name:'lodash',version:'4.17.20'}]);
+          const actual=await scanAdvisories([{name:'acorn',version:'8.15.0'},{name:'yaml',version:'2.9.1'}]);
+          writeFileSync('evidence/osv.json',JSON.stringify({policy,known,actual},null,2));
+          if(policy.status!=='PASS'||known.status!=='FAIL'||!known.complete||!known.findings.length||actual.status!=='PASS')process.exit(1);
+          const resolved=await resolveNpmLockfile({name:'agentkit-resolution-fixture',version:'1.0.0',dependencies:{acorn:'8.15.0',yaml:'2.9.1'}});
+          writeFileSync('evidence/registry-resolution.json',resolved);
+          JS
+      - name: Official CycloneDX and SPDX schema validation
+        run: |
+          set -euo pipefail
+          node src/cli.js sbom -j > evidence/cyclonedx.json
+          SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD) node src/cli.js sbom --format spdx -j > evidence/spdx.json
+          for schema in bom-1.6.schema.json spdx.schema.json jsf-0.82.schema.json; do
+            curl -fsSL --proto '=https' --proto-redir '=https' --max-time 60 "https://raw.githubusercontent.com/CycloneDX/specification/55343ba19dee1785acf1ce9191540d5fd7b590db/schema/$schema" -o "evidence/$schema"
+          done
+          curl -fsSL --proto '=https' --proto-redir '=https' --max-time 60 "https://raw.githubusercontent.com/spdx/spdx-spec/aadf3b0b8dbbabdb4d880b0fc714255fea436ff7/schemas/spdx-schema.json" -o evidence/spdx-schema.json
+          python3 -m venv /tmp/agentkit-schema-venv
+          /tmp/agentkit-schema-venv/bin/pip install --disable-pip-version-check jsonschema==4.26.0
+          /tmp/agentkit-schema-venv/bin/python scripts/verify-sbom-schema.py evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: security-sbom-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
+  codeql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Fetch exact source
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SHA" =~ ^[a-f0-9]{64}$ ]]; then format=sha256; elif [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]; then format=sha1; else exit 1; fi
+          git init --object-format="$format" .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          upload: never
+          output: codeql-results
+      - name: Check independent findings
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          files=list(pathlib.Path('codeql-results').glob('*.sarif'))
+          assert files, 'CodeQL results missing'
+          count=0
+          high=0
+          findings=[]
+          for file in files:
+              for run in json.loads(file.read_text()).get('runs',[]):
+                  rules={r['id']:r for r in run['tool']['driver'].get('rules',[])}
+                  for result in run.get('results',[]):
+                      count+=1
+                      rule=rules.get(result.get('ruleId'),{})
+                      score=float(rule.get('properties',{}).get('security-severity',0) or 0)
+                      findings.append({'ruleId':result.get('ruleId'),'level':result.get('level'),'score':score,'locations':result.get('locations',[])})
+                      if score>=7 or result.get('level')=='error':
+                          high+=1
+                          print('Blocking finding:',result.get('ruleId'),result.get('locations',[{}])[0].get('physicalLocation',{}))
+          print(json.dumps({'findings':count,'blocking':high}))
+          pathlib.Path('codeql-evidence.json').write_text(json.dumps({'findings':findings,'blocking':high},indent=2))
+          assert high==0
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: independent-codeql-evidence
+          path: |
+            codeql-evidence.json
+            codeql-results/*.sarif
+          if-no-files-found: warn
+          retention-days: 14
   candidate:
     if: inputs.release && github.ref == 'refs/heads/main'
-    needs: [test, live-inference, postgres]
+    needs: [test, live-inference, postgres, security-sbom, codeql]
     runs-on: ubuntu-latest
     steps:
       - name: Fetch exact repository commit
