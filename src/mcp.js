@@ -1,4 +1,6 @@
 import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+const clientVersion=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
 import {strictJson} from './json.js';
 const protocol='2026-07-28';
 const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
@@ -28,16 +30,17 @@ async function decode(response,rpcId,limit){
 }
 // Operator-selected 2026-07-28 tool contract. No discovery-driven permission grants,
 // server-requested sampling, elicitation, retries or arbitrary server selection.
-export function createMcpTool({endpoint,name,schema,token,allowLoopbackHttp=false,headerParams={},timeoutMs=30000,maxResponseBytes=1048576}){
+export function createMcpTool({endpoint,name,schema,token,allowLoopbackHttp=false,headerParams={},timeoutMs=30000,maxResponseBytes=1048576,requestsPerMinute=60}){
   const url=new URL(endpoint),loopback=url.hostname==='127.0.0.1'||url.hostname==='[::1]';
-  if((url.protocol!=='https:'&&!(url.protocol==='http:'&&allowLoopbackHttp===true&&loopback))||url.username||url.password||url.search||url.hash||!id(name)||!plain(schema)||Object.keys(schema).length>64||!Object.entries(schema).every(([k,v])=>id(k)&&['string','number','boolean'].includes(v))||!plain(headerParams)||!int(timeoutMs,1,120000)||!int(maxResponseBytes,1024,4194304)||(token!==undefined&&(typeof token!=='string'||!token.length||token.length>4096||/[\x00-\x20\x7f]/.test(token))))throw Error('MCP_CONFIGURATION_INVALID');
+  if((url.protocol!=='https:'&&!(url.protocol==='http:'&&allowLoopbackHttp===true&&loopback))||url.username||url.password||url.search||url.hash||!id(name)||!plain(schema)||Object.keys(schema).length>64||!Object.entries(schema).every(([k,v])=>id(k)&&['string','number','boolean'].includes(v))||!plain(headerParams)||!int(timeoutMs,1,120000)||!int(maxResponseBytes,1024,4194304)||!int(requestsPerMinute,1,10000)||(token!==undefined&&(typeof token!=='string'||!token.length||token.length>4096||/[\x00-\x20\x7f]/.test(token))))throw Error('MCP_CONFIGURATION_INVALID');
   const names=new Set();for(const [k,v] of Object.entries(headerParams)){if(!Object.hasOwn(schema,k)||typeof v!=='string'||! /^[A-Za-z0-9_-]{1,64}$/.test(v)||names.has(v.toLowerCase()))throw Error('MCP_HEADER_CONFIGURATION_INVALID');names.add(v.toLowerCase());}
-  const contract=Object.freeze({...schema}),mapping=Object.freeze({...headerParams}),destination=url.href;
+  const contract=Object.freeze({...schema}),mapping=Object.freeze({...headerParams}),destination=url.href,recent=[];
   return Object.freeze({schema:contract,async handler(args,_context,signal){
     if(!plain(args)||Object.keys(args).length!==Object.keys(contract).length||!Object.entries(contract).every(([k,t])=>Object.hasOwn(args,k)&&typeof args[k]===t&&(t!=='string'||args[k].length<=4096)&&(t!=='number'||Number.isFinite(args[k]))))throw Error('MCP_ARGUMENTS_INVALID');
     const headers={'Content-Type':'application/json',Accept:'application/json, text/event-stream','MCP-Protocol-Version':protocol,'Mcp-Method':'tools/call','Mcp-Name':name};if(token)headers.Authorization='Bearer '+token;
     for(const [k,h] of Object.entries(mapping)){if(typeof args[k]==='number'&&!Number.isSafeInteger(args[k]))throw Error('MCP_ARGUMENTS_INVALID');headers['Mcp-Param-'+h]=encoded(args[k]);}
-    const rpcId=randomUUID(),body=JSON.stringify({jsonrpc:'2.0',id:rpcId,method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':protocol,'io.modelcontextprotocol/clientInfo':{name:'Zivora AgentKit',version:'1.0.0-dev.0'},'io.modelcontextprotocol/clientCapabilities':{}}}});
+    const now=performance.now();while(recent.length&&now-recent[0]>=60000)recent.shift();if(recent.length>=requestsPerMinute)throw Error('MCP_RATE_LIMIT');recent.push(now);
+    const rpcId=randomUUID(),body=JSON.stringify({jsonrpc:'2.0',id:rpcId,method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':protocol,'io.modelcontextprotocol/clientInfo':{name:'Zivora AgentKit',version:clientVersion},'io.modelcontextprotocol/clientCapabilities':{}}}});
     const timeout=AbortSignal.timeout(timeoutMs),abort=signal?AbortSignal.any([signal,timeout]):timeout;
     try{return await decode(await fetch(destination,{method:'POST',headers,body,redirect:'error',signal:abort}),rpcId,maxResponseBytes);}catch{throw Error(abort.aborted?'MCP_CANCELLED_OR_TIMEOUT':'MCP_TOOL_INCOMPLETE');}
   }});

@@ -88,7 +88,7 @@ tools:
     approval: none
 ```
 
-Models propose actions; AgentKit checks those actions against the host's policy. Tools can connect to application code, HTTP services or supported MCP servers. Organization policies, signed identities and approval checks help keep access scoped to the correct application and tenant.
+Models propose actions; AgentKit checks those actions against the host's policy. Tools can connect to application code, HTTP services, selected OpenAPI operations or supported MCP servers. Organization policies, signed identities and approval checks help keep access scoped to the correct application and tenant.
 
 The SDK provides encrypted secret envelopes and key rotation. The SDK can exchange verified OIDC ID tokens for scoped identities and use a PostgreSQL-backed single-use approval store. Your application host manages sign-in, trusted issuer keys, account mapping, database connections and credentials.
 

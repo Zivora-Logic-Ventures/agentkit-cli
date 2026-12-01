@@ -24,3 +24,4 @@ export { createOidcIdentityExchange } from './oidc.js';
 export { createPostgresNonceStore, postgresNonceSchema } from './distributed.js';
 export { createApplication, runApplicationJob, createApplicationClient, applicationSchema } from './application.js';
 export { createRunEvidence, verifyRunEvidence, saveRunEvidence, loadRunEvidence, exportRunEvidence } from './telemetry.js';
+export { createOpenApiTool } from './openapi.js';

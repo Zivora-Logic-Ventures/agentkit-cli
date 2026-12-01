@@ -52,3 +52,7 @@ The provider JSON supports `maxTotalTokens`, `requireModelMatch`, `maxRetries` (
 ## Signed run evidence
 
 The SDK can create, sign, store and verify a redacted execution graph with exact source, lockfile, tool, model, policy, configuration and corpus hashes. Supply those hashes from your trusted build and evaluation environment. `zai trace --trace-file RUN.json --binding BINDING.json` verifies signed evidence with `AGENTKIT_TRACE_PUBLIC_KEY`. Expired evidence is incomplete. Hosts and telemetry receivers must enforce physical retention and deletion. `exportRunEvidence` sends verified OTLP/HTTP JSON logs to an explicitly configured endpoint; incomplete receiver acceptance does not pass. No prompt, completion text, tool argument or credential is exported. Tool timings are not invented.
+
+## OpenAPI and MCP tools
+
+`createOpenApiTool` compiles explicitly selected static GET query operations or POST JSON body operations from OpenAPI 3.0/3.1 documents. Use required scalar fields, closed object bodies, and supported length/range/enum constraints. Configure the endpoint and credentials independently of the document. Dynamic paths, references, optional fields and unsupported schema constructs are rejected. HTTP POST requires an explicit idempotency contract; the destination must honor the key. MCP tool calls use a configured destination, registered name and rate limit. Register all connectors in a broker; a discovered API cannot grant itself policy permission.
