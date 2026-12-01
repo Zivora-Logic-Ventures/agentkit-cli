@@ -1,0 +1,14 @@
+import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
+import {digest} from './core.js';
+const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
+const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
+const id=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(x);
+const scopeKeys=['organization','project','environment','tenant','name'];
+const maxBytes=16384;
+function binding(scope,key,keyId){if(!exact(scope,scopeKeys)||!scopeKeys.every(k=>id(scope[k]))||!Buffer.isBuffer(key)||key.length!==32||!id(keyId))throw Error('Invalid secret configuration');return {scopeHash:digest(scope),keyId};}
+function aad(b){return Buffer.from(JSON.stringify({schema:1,algorithm:'aes-256-gcm',scopeHash:b.scopeHash,keyId:b.keyId}));}
+function decode(s,min,max){if(typeof s!=='string'||s.length>Math.ceil(max/3)*4||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(s))throw Error('Invalid secret envelope');const b=Buffer.from(s,'base64');if(b.length<min||b.length>max||b.toString('base64')!==s)throw Error('Invalid secret envelope');return b;}
+// Encryption is host-owned. Keys must never be exposed as agent tool arguments.
+export function sealSecret({scope,value,key,keyId}){const b=binding(scope,key,keyId);if(typeof value!=='string'||!value.length||Buffer.byteLength(value)>maxBytes)throw Error('Invalid secret value');const nonce=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,nonce,{authTagLength:16});cipher.setAAD(aad(b));const ciphertext=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);return {schema:1,algorithm:'aes-256-gcm',...b,nonce:nonce.toString('base64'),ciphertext:ciphertext.toString('base64'),tag:cipher.getAuthTag().toString('base64')};}
+export function openSecret({scope,envelope,key,keyId}){try{const b=binding(scope,key,keyId);if(!exact(envelope,['schema','algorithm','scopeHash','keyId','nonce','ciphertext','tag'])||envelope.schema!==1||envelope.algorithm!=='aes-256-gcm'||envelope.scopeHash!==b.scopeHash||envelope.keyId!==keyId)throw Error('Invalid secret envelope');const nonce=decode(envelope.nonce,12,12),tag=decode(envelope.tag,16,16),ciphertext=decode(envelope.ciphertext,1,maxBytes);const cipher=createDecipheriv('aes-256-gcm',key,nonce,{authTagLength:16});cipher.setAAD(aad(b));cipher.setAuthTag(tag);return new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat([cipher.update(ciphertext),cipher.final()]));}catch{throw Error('SECRET_AUTHENTICATION_FAILED');}}
+export function rotateSecret({scope,envelope,oldKey,oldKeyId,newKey,newKeyId}){if(oldKeyId===newKeyId||!Buffer.isBuffer(oldKey)||!Buffer.isBuffer(newKey)||oldKey.equals(newKey))throw Error('New key and key version required');return sealSecret({scope,value:openSecret({scope,envelope,key:oldKey,keyId:oldKeyId}),key:newKey,keyId:newKeyId});}

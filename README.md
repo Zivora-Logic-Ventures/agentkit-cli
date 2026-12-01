@@ -87,7 +87,7 @@ The [invoice application](examples/invoice-app.mjs) uses SQLite, parameterized q
 
 ## Organization governance and advisory checks
 
-The SDK supports signed, short-lived identity assertions, project/environment-scoped roles, tenant membership and revision-bound approvals. Use an authenticated host and a persistent approval store. `zai audit --online` explicitly opts in to OSV lookups of exact npm dependency names and versions; partial results do not count as a clean audit.
+The SDK supports signed, short-lived identity assertions, project/environment-scoped roles, tenant membership and revision-bound approvals, signed policy packs and AES-256-GCM scope-bound secret envelopes with key rotation. Use an authenticated host and a persistent approval store. `zai audit --online` explicitly opts in to OSV lookups of exact npm dependency names and versions; partial results do not count as a clean audit.
 
 ## Benchmarks and engineering
 
