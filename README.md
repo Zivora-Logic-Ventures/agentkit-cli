@@ -157,6 +157,8 @@ Real CPU qualification using llama.cpp and Qwen2.5-1.5B-Instruct passed 10 struc
 
 See the [benchmark report](https://github.com/Zivora-Logic-Ventures/agentkit-cli/blob/dev/v1/docs/BENCHMARKS.md) for hardware, raw results and later measurements. Results identify the tested source and are not a claim about every model or workload.
 
+PostgreSQL qualification also exercised 16 concurrent jobs and 32 concurrent approval claims without duplicate execution or replay. See the [benchmark report](docs/BENCHMARKS.md).
+
 ## Development
 
 ```bash

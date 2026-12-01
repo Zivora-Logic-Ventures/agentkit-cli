@@ -1,5 +1,5 @@
 import {digest} from './core.js';
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(x);
-// Apply once using a separately authorized database migration role. Runtime needs INSERT only.
+// Apply once using a separately authorized database migration role. Grant runtime only the INSERT and conflict-column access required by the statement.
 export const postgresNonceSchema='CREATE TABLE IF NOT EXISTS agentkit_approval_nonce (claim_hash CHAR(64) PRIMARY KEY, consumed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);';
 export function createPostgresNonceStore(pool){if(typeof pool?.query!=='function')throw Error('Invalid database pool');const query=pool.query.bind(pool);return Object.freeze({async consume(claim){if(!claim||Object.getPrototypeOf(claim)!==Object.prototype||Object.keys(claim).length!==3||!Object.hasOwn(claim,'project')||!Object.hasOwn(claim,'issuer')||!Object.hasOwn(claim,'nonce')||!id(claim.project)||!id(claim.nonce)||typeof claim.issuer!=='string'||!/^[a-f0-9]{64}$/.test(claim.issuer))throw Error('Invalid claim');const r=await query('INSERT INTO agentkit_approval_nonce (claim_hash) VALUES ($1) ON CONFLICT (claim_hash) DO NOTHING',[digest(claim)]);if(r?.rowCount!==0&&r?.rowCount!==1)throw Error('Invalid database result');return r.rowCount===1;}});}
