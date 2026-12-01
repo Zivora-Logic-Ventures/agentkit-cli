@@ -43,3 +43,24 @@ jobs:
           node -e 'const v=process.version.slice(1).split(".").map(Number);if(v[0]<24)process.exit(1)'
           npm --version
           npm publish candidate/*.tgz --access public --ignore-scripts
+      - name: Verify published registry artifact and clean install
+        env:
+          NODE_AUTH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(candidate/*.tgz)
+          [[ ${#packages[@]} -eq 1 ]]
+          expected=$(node --input-type=module -e 'import {createHash} from "node:crypto"; import {readFileSync} from "node:fs"; console.log("sha512-"+createHash("sha512").update(readFileSync(process.argv[1])).digest("base64"));' "${packages[0]}")
+          actual=''
+          for attempt in $(seq 1 8); do
+            actual=$(npm view @zivora/agentkit@1.0.0 dist.integrity --registry=https://registry.npmjs.org --fetch-retries=0 2>/dev/null || true)
+            [[ "$actual" == "$expected" ]] && break
+            sleep 5
+          done
+          [[ "$actual" == "$expected" ]]
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          npm install --prefix "$work" --cache "$work/cache" --registry=https://registry.npmjs.org --ignore-scripts --no-audit --no-fund --no-package-lock @zivora/agentkit@1.0.0
+          [[ "$(node "$work/node_modules/@zivora/agentkit/src/cli.js" --version)" == '1.0.0' ]]
+          (cd "$work"; node --input-type=module -e 'import {createBroker,runAgent,createChatProvider} from "@zivora/agentkit"; if([createBroker,runAgent,createChatProvider].some(v=>typeof v!=="function"))process.exit(1)')

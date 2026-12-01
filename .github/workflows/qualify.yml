@@ -76,6 +76,7 @@ jobs:
       - name: Verify acceptance ledger and exact CPU-tested artifact
         env:
           GH_TOKEN: ${{ github.token }}
+          QUALIFICATION_MATRIX_RESULT: ${{ needs.test.result }}
         run: |
           set -euo pipefail
           for n in $(seq 2 23); do gh api "repos/$GITHUB_REPOSITORY/issues/$n" --jq '{number,state,state_reason}'; done | jq -s . > evidence/issues.json
