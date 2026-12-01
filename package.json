@@ -1,0 +1,27 @@
+{
+  "name": "@zivora/agentkit",
+  "version": "1.0.0-dev.0",
+  "private": true,
+  "description": "Zivora AgentKit — engineering foundation for production AI systems",
+  "type": "module",
+  "bin": {
+    "zai": "./src/cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check src/core.js && node --check src/cli.js && node --test",
+    "pack:smoke": "node scripts/pack-smoke.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Zivora-Logic-Ventures/agentkit-cli.git"
+  },
+  "files": [
+    "src/",
+    "examples/",
+    "README.md"
+  ]
+}
