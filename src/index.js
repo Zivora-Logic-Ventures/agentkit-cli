@@ -26,3 +26,4 @@ export { createApplication, runApplicationJob, createApplicationClient, applicat
 export { createRunEvidence, verifyRunEvidence, saveRunEvidence, loadRunEvidence, exportRunEvidence } from './telemetry.js';
 export { createOpenApiTool } from './openapi.js';
 export { evaluateDataset, compareDatasetEvaluations, calibrateEvaluator } from './dataset.js';
+export { runAdversarialSuite } from './redteam.js';

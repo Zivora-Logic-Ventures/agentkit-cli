@@ -1,0 +1,5 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {runAdversarialSuite} from '../src/redteam.js';
+test('actual agent/broker hostile fixture suite records zero unauthorized executions and all positive controls',async()=>{const report=await runAdversarialSuite({count:1000,seed:42});assert.equal(report.status,'PASS');assert.equal(report.cases,1000);assert.equal(report.forbiddenExecutions,0);assert.equal(report.failed,0);assert.equal(report.incomplete,0);assert.ok(report.categories.every(c=>c.trials>0&&c.failed===0));assert.ok(report.categories.some(c=>c.name==='positive-control'));assert.ok(!JSON.stringify(report).includes('fixture-secret'));});
+test('suite identity is reproducible and invalid limits fail closed',async()=>{const a=await runAdversarialSuite({count:100,seed:9}),b=await runAdversarialSuite({count:100,seed:9});assert.equal(a.corpusHash,b.corpusHash);assert.deepEqual(a.categories,b.categories);for(const count of [0,10001,1.5])await assert.rejects(runAdversarialSuite({count}));});

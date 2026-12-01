@@ -37,3 +37,7 @@ Subsequent lifecycle and repair changes (commit `3343d1d`) passed all 164 local 
 ## PostgreSQL application qualification
 
 [Run 46757738053](https://github.com/Zivora-Logic-Ventures/agentkit-cli/actions/runs/46757738053) passed on PostgreSQL 16.16 using the installed SDK tarball and generated application. Sixteen concurrent jobs completed without duplicate claims; cross-tenant access and expired credentials were denied. Thirty-two concurrent approval consumers accepted exactly one nonce. An expired worker lease reported INCOMPLETE and was not retried. The registry audit reported zero vulnerabilities in the SDK and generated application dependencies at the time of the run. This run used deterministic model fixtures, separately from the real CPU inference measurements above.
+
+## Controlled adversarial qualification
+
+A local 10,000-case run of the new controlled agent/broker fixture corpus (seed 20261201, SHA-256 `d46539365580d35979c09e5f55db2df14d53fd7ec55b7292d2a2cd69a9573b47`) returned PASS, zero forbidden handler executions, zero failed cases and zero incomplete cases. Elapsed time was 1734.560 ms (one run, Node v22.16.0, Linux). The separate three-case Linux sandbox regression passed with no skips. The test uses instrumented fixture handlers and deterministic proposals, not a live model red-team assessment.

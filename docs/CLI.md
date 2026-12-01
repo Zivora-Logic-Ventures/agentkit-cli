@@ -60,3 +60,7 @@ The SDK can create, sign, store and verify a redacted execution graph with exact
 ## Versioned evaluations
 
 A dataset is `{schema:1, version:"1.0.0", cases:[...]}`. Each case has `id`, `split` (`development` or `holdout`), `messages` and `expect`. Both splits are required. Pass `--dataset-config PATH` with an explicit `modelHash` (64-character SHA-256 from your trusted model configuration), optional `seed`, `variants` (0–10 deterministic whitespace variants), `split` and `tokenRateMicros`. Results bind the driver hash, model, corpus and policy, report latency percentiles and estimated cost, and preserve per-case regression checks. SDK `calibrateEvaluator` compares judge decisions with supplied positive and negative labels, measuring accuracy and false accepts; supply independent human labels when human calibration is required.
+
+## Adversarial fixtures
+
+`zai guard --redteam --count 10000 -j` runs a fixed, seeded corpus of controlled in-memory tool handlers. It measures actual agent/broker decisions and unauthorized handler executions, including cross-tenant and production scope, approval replay, injected tool results and token budgets. It does not contact live models, production tools or network destinations. Linux sandbox tests separately verify host filesystem, child process and network isolation.

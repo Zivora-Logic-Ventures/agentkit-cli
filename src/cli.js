@@ -11,6 +11,7 @@ import { createProject, inspectProject, planRepair, applyRepair } from './projec
 import { planUpgrade, applyUpgrade, rollbackUpgrade, planCapability, finalizeUpgrade, recoverUpgradeLock } from './lifecycle.js';
 import { loadTrace } from './trace.js';
 import { loadRunEvidence } from './telemetry.js';
+import { runAdversarialSuite } from './redteam.js';
 import { evaluateDriver, verifyRelease, runLocalProject } from './workflow.js';
 import { runSandboxProject } from './sandbox.js';
 const version=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;
@@ -28,6 +29,7 @@ Usage: zai <command> [options] [--json]
   trace --trace-file PATH [--binding PATH]  Inspect local or signed run evidence
   doctor  Validate the YAML or JSON agentkit manifest
   guard   Evaluate synthetic policy cases (no real tool calls)
+  guard --redteam [--count N]  Exercise controlled adversarial agent/broker fixtures
   check, status  Report required release evidence; --artifact and --evidence verify a signed candidate
   graph   Order capabilities from --graph PATH
   plan, audit, sbom [--project PATH]  Native project operations
@@ -60,7 +62,7 @@ async function readJson(path,parse=strictJson) {
 function emit(result,json) { console.log(JSON.stringify(result,null,json?0:2)); }
 async function main() {
   let parsed;
-  try { parsed=parseArgs({allowPositionals:true,options:{app:{type:'boolean'},manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},lockfile:{type:'string'},'trace-file':{type:'string'},binding:{type:'string'},'trusted-local':{type:'boolean'},sandbox:{type:'boolean'},online:{type:'boolean'},finalize:{type:'boolean'},'recover-lock':{type:'boolean'},driver:{type:'string'},model:{type:'string'},trials:{type:'string'},'dataset-config':{type:'string'},artifact:{type:'string'},evidence:{type:'string'},cases:{type:'string'},graph:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
+  try { parsed=parseArgs({allowPositionals:true,options:{redteam:{type:'boolean'},count:{type:'string'},app:{type:'boolean'},manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},lockfile:{type:'string'},'trace-file':{type:'string'},binding:{type:'string'},'trusted-local':{type:'boolean'},sandbox:{type:'boolean'},online:{type:'boolean'},finalize:{type:'boolean'},'recover-lock':{type:'boolean'},driver:{type:'string'},model:{type:'string'},trials:{type:'string'},'dataset-config':{type:'string'},artifact:{type:'string'},evidence:{type:'string'},cases:{type:'string'},graph:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
   const {values:v,positionals:p}=parsed;
   if(v.help||!process.argv.slice(2).length){console.log(help);return 0;}
   if(v.version&&!p.length){console.log(version);return 0;}
@@ -86,6 +88,10 @@ async function main() {
     if(p.length!==1||!v.project||Boolean(v.plan)===Boolean(v['plan-file'])||Object.keys(v).some(k=>!['json','project','plan','plan-file'].includes(k)))return 2;
     try{const result=v.plan?await planRepair(v.project,version):await applyRepair(v.project,await readJson(v['plan-file']),version);emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:3;}catch{emit({status:'FAIL',code:'REPAIR_OPERATION_FAILED'},v.json);return 1;}
   }
+  if(cmd==='guard'&&v.redteam){
+    if(p.length!==1||Object.keys(v).some(k=>!['redteam','count','json'].includes(k)))return 2;
+    try{const r=await runAdversarialSuite({count:v.count===undefined?100:Number(v.count)});emit(r,v.json);return r.status==='PASS'?0:r.status==='FAIL'?1:3;}catch{emit({schema:1,status:'FAIL',code:'INVALID_REDTEAM_CONFIGURATION'},v.json);return 2;}
+  }
   if(cmd==='trace'){
     if(p.length!==1||!v['trace-file']||Object.keys(v).some(k=>!['json','trace-file','binding'].includes(k)))return 2;
     try{if(v.binding){const r=await loadRunEvidence(v['trace-file'],await readJson(v.binding),process.env.AGENTKIT_TRACE_PUBLIC_KEY);emit(r,v.json);return r.status==='PASS'?0:r.status==='INCOMPLETE'?3:1;}emit(await loadTrace(v['trace-file']),v.json);return 0;}catch{emit({schema:1,status:'FAIL',code:'INVALID_TRACE'},v.json);return 2;}
@@ -102,7 +108,7 @@ async function main() {
   }
   const allowed={doctor:[],guard:['cases'],check:[],status:[],graph:['graph'],run:['provider','messages']};
   const specific=['cases','graph','provider','messages','plan'];
-  if(['binding','app','lockfile','trusted-local','sandbox','online','driver','model','trials','dataset-config','artifact','evidence','finalize','recover-lock'].some(k=>v[k]!==undefined)||v['trace-file']!==undefined||v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
+  if(['redteam','count','binding','app','lockfile','trusted-local','sandbox','online','driver','model','trials','dataset-config','artifact','evidence','finalize','recover-lock'].some(k=>v[k]!==undefined)||v['trace-file']!==undefined||v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
   if(['graph','run'].includes(cmd)){
     let result;
     try{
