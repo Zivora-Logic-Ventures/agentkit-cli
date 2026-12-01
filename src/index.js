@@ -27,3 +27,4 @@ export { createRunEvidence, verifyRunEvidence, saveRunEvidence, loadRunEvidence,
 export { createOpenApiTool } from './openapi.js';
 export { evaluateDataset, compareDatasetEvaluations, calibrateEvaluator } from './dataset.js';
 export { runAdversarialSuite } from './redteam.js';
+export { scanJavaScript, scanGitHistory, checkDependencyPolicy } from './deep-security.js';

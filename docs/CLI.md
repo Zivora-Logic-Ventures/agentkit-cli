@@ -64,3 +64,7 @@ A dataset is `{schema:1, version:"1.0.0", cases:[...]}`. Each case has `id`, `sp
 ## Adversarial fixtures
 
 `zai guard --redteam --count 10000 -j` runs a fixed, seeded corpus of controlled in-memory tool handlers. It measures actual agent/broker decisions and unauthorized handler executions, including cross-tenant and production scope, approval replay, injected tool results and token budgets. It does not contact live models, production tools or network destinations. Linux sandbox tests separately verify host filesystem, child process and network isolation.
+
+## Deep audit
+
+`zai audit --deep --online` includes bounded Git-history credential heuristics and OSV exact-version queries. JavaScript files use an AST for dynamic-evaluation checks; unsupported TypeScript/JSX syntax, incomplete Git history, unreadable files and missing lockfile license or integrity evidence are reported as incomplete. The dependency policy checks exact declared licenses and npm registry SHA-512 integrity declarations; actual package bytes are verified during installation. Results are scoped checks, not a proof that the application is free of vulnerabilities.

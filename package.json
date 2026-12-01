@@ -37,7 +37,8 @@
   ],
   "exports": "./src/index.js",
   "dependencies": {
-    "yaml": "2.9.1"
+    "yaml": "2.9.1",
+    "acorn": "8.15.0"
   },
   "license": "MIT",
   "author": {

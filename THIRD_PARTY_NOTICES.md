@@ -1,6 +1,6 @@
 # Third-party notices
 
-AgentKit is licensed under [MIT](LICENSE). Its npm runtime dependency is `yaml` (2.9.1), licensed under ISC.
+AgentKit is licensed under [MIT](LICENSE). Its npm runtime dependencies are `yaml` (2.9.1, ISC) and `acorn` (8.15.0, MIT). Acorn retains its own MIT notice (Copyright (C) 2012–2022 by various contributors; see its distributed LICENSE and AUTHORS files). Both dependencies are installed separately by npm and retain their license notices.
 
 ## yaml — ISC
 

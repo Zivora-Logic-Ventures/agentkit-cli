@@ -121,10 +121,11 @@ AgentKit produces repeatable plans, records managed changes and supports recover
 ```bash
 zai audit
 zai audit --online
+zai audit --deep
 zai sbom
 ```
 
-The audit reports source findings, dependency advisory results and incomplete checks. The online mode queries OSV with exact npm package names and versions. The SBOM command describes the components and relationships in an npm lockfile.
+The audit reports JavaScript AST and source findings, license and registry integrity declarations, dependency advisory results and incomplete checks. Deep mode includes bounded Git history analysis. The online mode queries OSV with exact npm package names and versions. The SBOM command describes the components and relationships in an npm lockfile.
 
 Use `ship`, `check` or `status` with signed evidence to verify the exact release artifact. These commands verify evidence; deployment is handled by your application infrastructure.
 
