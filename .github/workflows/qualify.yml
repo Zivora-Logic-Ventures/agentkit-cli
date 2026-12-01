@@ -41,6 +41,7 @@ jobs:
       - run: npm run check
       - run: npm run pack:smoke
   postgres:
+    needs: live-inference
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     services:
@@ -70,7 +71,15 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Independent registry vulnerability check
         run: npm audit --omit=dev --audit-level=high
-      - name: Install packed SDK into generated app and exercise real PostgreSQL
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: cpu-tested-package
+          path: candidate
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: live-inference-evidence
+          path: cpu-evidence
+      - name: Install exact CPU-tested SDK into generated app and exercise real PostgreSQL
         env:
           AGENTKIT_DATABASE_URL: postgresql://agentkit:agentkit-local-fixture@127.0.0.1:5432/agentkit_test
           AGENTKIT_MIGRATION_DATABASE_URL: postgresql://agentkit:agentkit-local-fixture@127.0.0.1:5432/agentkit_test
@@ -79,10 +88,13 @@ jobs:
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
           mkdir -p evidence
-          npm pack --ignore-scripts --pack-destination "$work"
+          shopt -s nullglob
+          packages=("$PWD"/candidate/*.tgz)
+          [[ ${#packages[@]} -eq 1 ]]
+          expected=$(jq -er .artifactSha256 cpu-evidence/live-inference.json)
+          [[ "$(sha256sum "${packages[0]}" | cut -d ' ' -f 1)" == "$expected" ]]
           node "$PWD/src/cli.js" --version
           (cd "$work"; node "$GITHUB_WORKSPACE/src/cli.js" new demo --app -j)
-          packages=("$work"/*.tgz)
           npm install --prefix "$work/demo" --ignore-scripts --no-audit --no-fund "${packages[0]}"
           cp scripts/postgres-qualification.mjs "$work/demo/"
           (cd "$work/demo"; npm run db:migrate -- --local; node postgres-qualification.mjs) | tee evidence/postgres.txt
