@@ -103,7 +103,7 @@ zai dev --trusted-local
 
 Use trusted local mode for your own code. On supported Linux hosts, `zai dev --sandbox` runs an offline agent in an isolated filesystem and network environment without silently falling back to unrestricted execution.
 
-Evaluate repeated scenarios with `zai eval`, check policy cases with `zai guard` and inspect saved run metadata with `zai trace`. The SDK records latency, token usage and scenario-level regressions. Signed run evidence connects the redacted execution graph to the source, dependencies, tools, model, policy and evaluation corpus. Export verified records to an OpenTelemetry HTTP log collector.
+Evaluate repeated scenarios, versioned datasets and separate holdout cases with `zai eval`, check policy cases with `zai guard` and inspect saved run metadata with `zai trace`. The SDK records latency, token usage and scenario-level regressions. Signed run evidence connects the redacted execution graph to the source, dependencies, tools, model, policy and evaluation corpus. Export verified records to an OpenTelemetry HTTP log collector.
 
 ## Manage project changes
 

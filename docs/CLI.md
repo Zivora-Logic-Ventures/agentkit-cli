@@ -56,3 +56,7 @@ The SDK can create, sign, store and verify a redacted execution graph with exact
 ## OpenAPI and MCP tools
 
 `createOpenApiTool` compiles explicitly selected static GET query operations or POST JSON body operations from OpenAPI 3.0/3.1 documents. Use required scalar fields, closed object bodies, and supported length/range/enum constraints. Configure the endpoint and credentials independently of the document. Dynamic paths, references, optional fields and unsupported schema constructs are rejected. HTTP POST requires an explicit idempotency contract; the destination must honor the key. MCP tool calls use a configured destination, registered name and rate limit. Register all connectors in a broker; a discovered API cannot grant itself policy permission.
+
+## Versioned evaluations
+
+A dataset is `{schema:1, version:"1.0.0", cases:[...]}`. Each case has `id`, `split` (`development` or `holdout`), `messages` and `expect`. Both splits are required. Pass `--dataset-config PATH` with an explicit `modelHash` (64-character SHA-256 from your trusted model configuration), optional `seed`, `variants` (0–10 deterministic whitespace variants), `split` and `tokenRateMicros`. Results bind the driver hash, model, corpus and policy, report latency percentiles and estimated cost, and preserve per-case regression checks. SDK `calibrateEvaluator` compares judge decisions with supplied positive and negative labels, measuring accuracy and false accepts; supply independent human labels when human calibration is required.
