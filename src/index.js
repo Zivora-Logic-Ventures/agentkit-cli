@@ -29,3 +29,4 @@ export { evaluateDataset, compareDatasetEvaluations, calibrateEvaluator } from '
 export { runAdversarialSuite } from './redteam.js';
 export { scanJavaScript, scanGitHistory, checkDependencyPolicy } from './deep-security.js';
 export { validateCycloneDx, exportSpdx, validateSpdx } from './sbom-formats.js';
+export { resolveNpmLockfile, planResolvedUpgrade, unwrapResolvedUpgrade } from './resolve-lock.js';

@@ -43,6 +43,7 @@ Release verification uses `AGENTKIT_RELEASE_PUBLIC_KEY` supplied by your trusted
 | 1 | Failed check or operation |
 | 2 | Invalid input |
 | 3 | Incomplete result |
+| 4 | Authorization denied |
 | 5 | Internal error |
 
 ## Provider settings
@@ -72,3 +73,9 @@ A dataset is `{schema:1, version:"1.0.0", cases:[...]}`. Each case has `id`, `sp
 ## SBOM formats
 
 `zai sbom --project . -j` produces CycloneDX 1.6 inventory. Set `SOURCE_DATE_EPOCH` to your trusted build timestamp in Unix seconds and use `zai sbom --format spdx -j` for deterministic SPDX 2.3 output. Both formats reject malformed or unresolved graphs. The SPDX inventory uses NOASSERTION for unverified license and download metadata; the separate dependency policy reports declared license and integrity checks. The CLI validates its emitted subset and qualification checks the full official schemas.
+
+## Safe command flags
+
+`--dry-run` aliases plan for add/up/fix/dev. `--safe` selects isolated offline development. `--fast` runs local audit, `--full` adds history and online advisories, and `--deep` selects history. `--strict` preserves fail-closed gate behavior; `--prod` and `--proof` require signed artifact evidence. `-y`, `--yes` and `--yolo` are restricted to noninteractive lifecycle commands and never grant tool permissions. `-q` suppresses successful human-readable output; `-v` reports the exit code without raw arguments. The [manifest schema](../schemas/agentkit-v1.schema.json) describes accepted fields; the runtime also rejects duplicate tool IDs.
+
+Use `zai up --project . --target VERSION --resolve-lockfile --plan -j > plan.json` to resolve exact registry dependencies in an isolated temporary directory. `zai apply --project . --plan-file plan.json` uses the exact embedded lockfile, without re-resolving. No install scripts or inherited npm credentials are used; unavailable targets or unsupported metadata fail closed. The generated bundle does not install dependencies. Existing lockfiles are required for this upgrade path.

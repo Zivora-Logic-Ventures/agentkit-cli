@@ -41,3 +41,7 @@ Subsequent lifecycle and repair changes (commit `3343d1d`) passed all 164 local 
 ## Controlled adversarial qualification
 
 A local 10,000-case run of the new controlled agent/broker fixture corpus (seed 20261201, SHA-256 `d46539365580d35979c09e5f55db2df14d53fd7ec55b7292d2a2cd69a9573b47`) returned PASS, zero forbidden handler executions, zero failed cases and zero incomplete cases. Elapsed time was 1734.560 ms (one run, Node v22.16.0, Linux). The separate three-case Linux sandbox regression passed with no skips. The test uses instrumented fixture handlers and deterministic proposals, not a live model red-team assessment.
+
+## Independent security and inventory checks
+
+[Run 46768489065](https://github.com/Zivora-Logic-Ventures/agentkit-cli/actions/runs/46768489065) passed the 200-test hosted suite (3 namespace tests skipped), packed installation, npm audit (0 reported vulnerabilities), both runtime dependency registry signatures, OSV exact-version known-vulnerable and actual inventory checks, and official CycloneDX 1.6 and SPDX 2.3 schema validation. CodeQL security-extended reported 6 findings, 0 blocking high/error findings. The six nonblocking findings still require release review. The local suite using the recovered source and verified dependency tarballs, plus CLI/automatic-resolution changes, passed 210/210, no skips. Resolution tests used controlled fixtures; actual registry resolution must be qualified separately.

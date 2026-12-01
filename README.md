@@ -114,7 +114,7 @@ zai diff --project .
 zai rollback --project .
 ```
 
-AgentKit produces repeatable plans, records managed changes and supports recovery from interrupted operations. Use `up` and `apply` to change the SDK version. Projects with an npm lockfile require the resolved target lockfile. Use `fix --project . --plan` to restore missing managed files without replacing user code.
+AgentKit produces repeatable plans, records managed changes and supports recovery from interrupted operations. Use `up` and `apply` to change the SDK version. For projects with an npm lockfile, use `--resolve-lockfile` to produce a plan containing the exact npm-resolved lockfile, or supply your own resolved file. Use `fix --project . --plan` to restore missing managed files without replacing user code.
 
 ## Review security and release evidence
 

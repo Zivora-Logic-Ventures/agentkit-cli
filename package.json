@@ -33,7 +33,8 @@
     "CONTRIBUTING.md",
     "GOVERNANCE.md",
     "CODE_OF_CONDUCT.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "schemas/"
   ],
   "exports": "./src/index.js",
   "dependencies": {
