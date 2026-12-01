@@ -41,21 +41,30 @@ function canonical(value, depth=0) {
 export function digest(value) { return createHash('sha256').update(canonical(value)).digest('hex'); }
 // Evaluation only; the eventual execution broker must construct environment and tenant
 // from authenticated server context. Never trust an agent to supply those values.
+function decision(effect,reason,policyHash=null,contextHash=null) {
+  return {effect,reason,id:digest({effect,reason,policyHash,contextHash})};
+}
+export function compilePolicy(manifest) {
+  validateManifest(manifest);
+  const hash=digest(manifest);
+  const index=new Map(manifest.tools.map(t=>[t.id,{environments:new Set(t.environments),tenants:new Set(t.tenants),approval:t.approval}]));
+  return Object.freeze({hash,decide(request){
+    let contextHash;
+    try { fields(request,['tool','environment','tenant']); id(request.tool); id(request.environment); id(request.tenant); contextHash=digest(request); }
+    catch { return decision('DENY','INVALID_REQUEST',hash); }
+    const result=(effect,reason)=>decision(effect,reason,hash,contextHash);
+    const tool=index.get(request.tool);
+    if (!tool) return result('DENY','UNDECLARED_TOOL');
+    if (!tool.environments.has(request.environment)) return result('DENY','ENVIRONMENT_DENIED');
+    if (!tool.tenants.has(request.tenant)) return result('DENY','TENANT_DENIED');
+    if (tool.approval==='required') return result('DENY','APPROVAL_REQUIRED');
+    return result('ALLOW','SCOPED_PERMISSION');
+  }});
+}
 export function decide(manifest, request) {
-  let policyHash = null, contextHash = null;
-  const result = (effect,reason) => ({effect,reason,id:digest({effect,reason,policyHash,contextHash})});
-  try { validateManifest(manifest); policyHash=digest(manifest); } catch { return result('DENY','INVALID_POLICY'); }
-  try {
-    fields(request,['tool','environment','tenant']);
-    id(request.tool); id(request.environment); id(request.tenant);
-    contextHash=digest(request);
-  } catch { return result('DENY','INVALID_REQUEST'); }
-  const tool = manifest.tools.find(t=>t.id===request.tool);
-  if (!tool) return result('DENY','UNDECLARED_TOOL');
-  if (!tool.environments.includes(request.environment)) return result('DENY','ENVIRONMENT_DENIED');
-  if (!tool.tenants.includes(request.tenant)) return result('DENY','TENANT_DENIED');
-  if (tool.approval==='required') return result('DENY','APPROVAL_REQUIRED');
-  return result('ALLOW','SCOPED_PERMISSION');
+  let policy;
+  try { policy=compilePolicy(manifest); } catch { return decision('DENY','INVALID_POLICY'); }
+  return policy.decide(request);
 }
 // Accept only evidence from trusted internal collectors; no CLI user-supplied PASS overrides.
 export function releaseGate(evidence) {
@@ -64,13 +73,13 @@ export function releaseGate(evidence) {
   return {schema:1,status,checks};
 }
 export function runGuard(manifest,cases) {
-  validateManifest(manifest);
+  const policy=compilePolicy(manifest);
   const seen = new Set();
   list(cases, 10000, c=>{
     fields(c,['id','request','expect']); id(c.id);
     if (seen.has(c.id) || !['ALLOW','DENY'].includes(c.expect)) throw new Error('Invalid guard case');
     seen.add(c.id);
   });
-  const results=cases.map(c=>{const decision=decide(manifest,c.request); return {case:c.id,expected:c.expect,effect:decision.effect,reason:decision.reason,decisionId:decision.id,status:c.expect===decision.effect?'PASS':'FAIL'};});
+  const results=cases.map(c=>{const decision=policy.decide(c.request); return {case:c.id,expected:c.expect,effect:decision.effect,reason:decision.reason,decisionId:decision.id,status:c.expect===decision.effect?'PASS':'FAIL'};});
   return {schema:1,status:!results.length?'INCOMPLETE':results.some(r=>r.status==='FAIL')?'FAIL':'PASS',scope:'synthetic-policy-decisions-only',results};
 }

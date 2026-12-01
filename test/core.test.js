@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateManifest, decide, releaseGate, runGuard, digest, REQUIRED_GATES } from '../src/core.js';
+import { validateManifest, decide, releaseGate, runGuard, digest, REQUIRED_GATES, compilePolicy } from '../src/core.js';
 const manifest = () => ({version:1, project:'billing', tools:[{id:'invoice.read', environments:['test'], tenants:['tenant-a'], approval:'none'},{id:'invoice.delete', environments:['test'], tenants:['tenant-a'], approval:'required'}]});
 const request = () => ({tool:'invoice.read', environment:'test', tenant:'tenant-a'});
 test('explicitly scoped request is allowed',()=>assert.equal(decide(manifest(),request()).effect,'ALLOW'));
@@ -25,3 +25,17 @@ test('guard detects incorrect expected decisions',()=>assert.equal(runGuard(mani
 test('empty suite is incomplete',()=>assert.equal(runGuard(manifest(),[]).status,'INCOMPLETE'));
 test('guard produces no raw arguments or secrets in results',()=>{const r=runGuard(manifest(),[{id:'x',request:{...request(),secret:'example-secret'},expect:'DENY'}]);assert.equal(r.status,'PASS');assert.ok(!JSON.stringify(r).includes('example-secret'))});
 test('guard rejects duplicate case IDs',()=>assert.throws(()=>runGuard(manifest(),[{id:'x',request:request(),expect:'ALLOW'},{id:'x',request:request(),expect:'ALLOW'}])));
+
+test('compiled policy snapshots authority and remains deterministic after source mutation',()=>{
+  const source=manifest(); const policy=compilePolicy(source);
+  const first=policy.decide(request());
+  source.tools[0].tenants.push('tenant-b');
+  assert.equal(policy.decide({...request(),tenant:'tenant-b'}).effect,'DENY');
+  assert.deepEqual(policy.decide(request()),first);
+  assert.deepEqual(first,decide(manifest(),request()));
+});
+test('compiled policy does not expose its authority index',()=>{
+  const policy=compilePolicy(manifest());
+  assert.deepEqual(Object.keys(policy).sort(),['decide','hash']);
+  assert.ok(Object.isFrozen(policy));
+});
