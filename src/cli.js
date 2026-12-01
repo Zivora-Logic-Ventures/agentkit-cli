@@ -7,13 +7,16 @@ import { strictJson } from './json.js';
 import { nativePlan, nativeAudit, nativeSbom } from './standalone.js';
 import { createChatProvider } from './provider.js';
 import { createProject, inspectProject } from './project.js';
-import { planUpgrade, applyUpgrade, rollbackUpgrade } from './lifecycle.js';
+import { planUpgrade, applyUpgrade, rollbackUpgrade, planCapability, finalizeUpgrade, recoverUpgradeLock } from './lifecycle.js';
 import { loadTrace } from './trace.js';
 import { evaluateDriver, verifyRelease, runLocalProject } from './workflow.js';
 const version=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;
 const help=`zai — Zivora AgentKit development foundation
 Usage: zai <command> [options] [--json]
   new NAME  Create an agent project in the current directory
+  add tool NAME [--project PATH] [--plan]  Add native tool capability
+  apply --project PATH --finalize  Finalize completed transaction
+  rollback --project PATH --recover-lock  Recover a dead local process lock
   diff --project PATH  Inspect managed file drift
   up --project PATH --target VERSION --plan  Plan a managed SDK-version change
   apply --project PATH --plan-file PATH  Apply exact upgrade plan
@@ -51,7 +54,7 @@ async function readJson(path) {
 function emit(result,json) { console.log(JSON.stringify(result,null,json?0:2)); }
 async function main() {
   let parsed;
-  try { parsed=parseArgs({allowPositionals:true,options:{manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},'trace-file':{type:'string'},'trusted-local':{type:'boolean'},driver:{type:'string'},model:{type:'string'},trials:{type:'string'},artifact:{type:'string'},evidence:{type:'string'},cases:{type:'string'},graph:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
+  try { parsed=parseArgs({allowPositionals:true,options:{manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},'trace-file':{type:'string'},'trusted-local':{type:'boolean'},finalize:{type:'boolean'},'recover-lock':{type:'boolean'},driver:{type:'string'},model:{type:'string'},trials:{type:'string'},artifact:{type:'string'},evidence:{type:'string'},cases:{type:'string'},graph:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
   const {values:v,positionals:p}=parsed;
   if(v.help||!process.argv.slice(2).length){console.log(help);return 0;}
   if(v.version&&!p.length){console.log(version);return 0;}
@@ -59,6 +62,14 @@ async function main() {
   if(cmd==='new'||cmd==='diff'){
     if(Object.keys(v).some(k=>!['json','project'].includes(k))||(cmd==='new'?(p.length!==2||v.project!==undefined):(p.length!==1||!v.project))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
     try{const result=cmd==='new'?await createProject(process.cwd(),p[1],version):await inspectProject(v.project);emit(result,v.json);return result.status==='PASS'?0:1;}catch{emit({schema:1,status:'FAIL',code:'PROJECT_OPERATION_FAILED'},v.json);return 2;}
+  }
+  if(cmd==='add'){
+    if(p.length!==3||p[1]!=='tool'||Object.keys(v).some(k=>!['json','project','plan'].includes(k)))return 2;
+    try{const root=v.project??process.cwd(),plan=await planCapability(root,p[2]);emit(v.plan?plan:await applyUpgrade(root,plan),v.json);return 0;}catch{emit({status:'FAIL',code:'CAPABILITY_OPERATION_FAILED'},v.json);return 1;}
+  }
+  if((cmd==='apply'&&v.finalize)||(cmd==='rollback'&&v['recover-lock'])){
+    const flag=cmd==='apply'?'finalize':'recover-lock';if(p.length!==1||!v.project||Object.keys(v).some(k=>!['json','project',flag].includes(k)))return 2;
+    try{emit(await (cmd==='apply'?finalizeUpgrade(v.project):recoverUpgradeLock(v.project)),v.json);return 0;}catch{emit({status:'FAIL',code:'TRANSACTION_OPERATION_FAILED'},v.json);return 1;}
   }
   if(['up','apply','rollback'].includes(cmd)){
     const required={up:['project','target','plan'],apply:['project','plan-file'],rollback:['project']}[cmd];
@@ -81,7 +92,7 @@ async function main() {
   }
   const allowed={doctor:[],guard:['cases'],check:[],status:[],graph:['graph'],run:['provider','messages']};
   const specific=['cases','graph','provider','messages','plan'];
-  if(['trusted-local','driver','model','trials','artifact','evidence'].some(k=>v[k]!==undefined)||v['trace-file']!==undefined||v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
+  if(['trusted-local','driver','model','trials','artifact','evidence','finalize','recover-lock'].some(k=>v[k]!==undefined)||v['trace-file']!==undefined||v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
   if(['graph','run'].includes(cmd)){
     let result;
     try{

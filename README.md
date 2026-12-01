@@ -21,8 +21,9 @@ The offline demo runs an invoice agent through its tool broker, allowing an auth
 | Command | Purpose |
 |---|---|
 | `new NAME` | Create a runnable agent project |
+| `add tool NAME` | Add a native tool through a journaled manifest change |
 | `diff --project PATH` | Inspect managed-file drift |
-| `up --plan`, `apply`, `rollback` | Journaled managed SDK-version changes |
+| `up --plan`, `apply`, `rollback` | Journaled managed changes and stale-lock recovery |
 | `trace --trace-file PATH` | Verify and inspect persisted run metadata |
 | `doctor` | Validate project manifest (JSON syntax) |
 | `guard` | Evaluate policy against synthetic scenarios |
