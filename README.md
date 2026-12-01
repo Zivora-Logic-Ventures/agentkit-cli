@@ -1,68 +1,84 @@
-# Zivora AgentKit
+# AgentKit CLI
 
-The standalone command line and SDK for production AI systems.
+[![GitHub release](https://img.shields.io/github/v/release/Zivora-Logic-Ventures/agentkit-cli?display_name=tag)](https://github.com/Zivora-Logic-Ventures/agentkit-cli/releases)
+[![npm version](https://img.shields.io/npm/v/@zivora/agentkit?logo=npm&logoColor=white)](https://www.npmjs.com/package/@zivora/agentkit)
+[![Node.js](https://img.shields.io/badge/Node.js-22%20%7C%2024-339933?logo=node.js&logoColor=white)](#requirements)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+
+Build, test, secure and manage AI applications from your terminal. AgentKit is a standalone CLI and JavaScript SDK for connecting models to tools, controlling what agents can do, evaluating their behaviour and managing projects as they change.
+
+**Version 1.0.0** · [Releases](https://github.com/Zivora-Logic-Ventures/agentkit-cli/releases) · [npm package](https://www.npmjs.com/package/@zivora/agentkit) · [Documentation](https://github.com/Zivora-Logic-Ventures/agentkit-cli/tree/dev/v1/docs)
+
+## Requirements
+
+- Node.js 22 or 24 and npm.
+- A compatible model endpoint for live inference. The offline demonstration needs no API key or GPU.
+- Linux with user namespaces and util-linux for isolated offline execution.
+
+## Install
+
+The versioned npm installation command for the v1.0.0 release is:
+
+```bash
+npm install --global @zivora/agentkit@1.0.0
+zai --version
+```
+
+For a source build:
+
+```bash
+git clone --branch dev/v1 https://github.com/Zivora-Logic-Ventures/agentkit-cli.git
+cd agentkit-cli
+npm ci --ignore-scripts
+npm link
+zai --version
+```
 
 ## Quick start
 
-Requires Node.js 22 or newer.
+With the published package installed:
 
-```sh
-npm ci --ignore-scripts --no-audit --no-fund
-npm run check
-npm run pack:smoke
-npm run demo
-npm run benchmark
+```bash
+zai new my-agent
+cd my-agent
+npm install --ignore-scripts
+npm start
 ```
 
-The offline demo runs an invoice agent through its tool broker, allowing an authorized read and blocking an unapproved deletion. No provider credentials are required.
+Your project includes an `agentkit.yaml` configuration file, an `agent.mjs` entry point and a record of managed files. Edit your agent's code to add application logic. AgentKit tracks managed files separately so that changes can be reviewed before they are applied.
 
-## CLI
+For an offline source demonstration, run `npm run demo` from the repository.
 
-| Command | Purpose |
+## Command reference
+
+| Purpose | Commands |
 |---|---|
-| `new NAME` | Create a runnable agent project |
-| `add tool NAME` | Add a native tool through a journaled manifest change |
-| `diff --project PATH` | Inspect managed-file drift |
-| `fix --project PATH --plan` | Plan restoration of missing known managed files |
-| `up --plan`, `apply`, `rollback` | Journaled managed changes and stale-lock recovery |
-| `trace --trace-file PATH` | Verify and inspect persisted run metadata |
-| `doctor` | Validate project manifest (YAML 1.2 or JSON) |
-| `guard` | Evaluate policy against synthetic scenarios |
-| `check`, `status` | Inspect required release evidence |
-| `graph` | Order capability dependencies |
-| `plan`, `audit`, `dev --plan` | Native project planning, local audit and runtime preview |
-| `sbom` | Native npm lockfile component inventory |
-| `dev --sandbox` | Offline Linux namespace runtime with isolated filesystem and network |
-| `dev --trusted-local` | Execute an explicitly trusted local project with a bounded subprocess |
-| `eval --trusted-local` | Run repeated evaluations through an explicitly selected local driver |
-| `ship` | Verify signed evidence for the exact artifact and manifest |
-| `run` | Bounded text inference through an OpenAI-compatible endpoint |
+| Create and extend | `new`, `add` |
+| Develop and run | `dev`, `run`, `doctor` |
+| Test behaviour | `eval`, `guard`, `trace` |
+| Inspect and secure | `audit`, `sbom`, `graph` |
+| Manage project changes | `plan`, `diff`, `up`, `apply`, `fix`, `rollback` |
+| Verify release evidence | `check`, `status`, `ship` |
 
-```sh
-node src/cli.js doctor --manifest examples/agentkit.yaml -j
-node src/cli.js guard --manifest examples/agentkit.yaml --cases examples/guard.json -j
-node src/cli.js graph --graph examples/capabilities.json -j
-```
+Run `zai --help` for available options and `zai --version` for the installed version. See the [command guide](https://github.com/Zivora-Logic-Ventures/agentkit-cli/blob/dev/v1/docs/CLI.md) for examples.
 
-## Architecture
+## Connect a model
 
-- Immutable policy index and deterministic decisions.
-- Tool broker with host-provided identity, scope validation, signed approvals and bounded execution.
-- Model proposal loop with independent authorization, token and step budgets.
-- Repeated scenario evaluations, exact output and tool-call oracles, Wilson confidence intervals and per-case regression checks.
-- Strict JSON decoding, capability graph ordering and signed release evidence.
-- Operator-configured HTTP tools with fixed destinations, schema validation, request limits and idempotency keys for POST.
-- Operator-configured MCP tools over Streamable HTTP (2026-07-28 protocol), with bounded text responses and independent policy enforcement.
-- Native project planning, bounded source security checks and npm component and dependency inventory.
-- OpenAI-compatible text inference with explicit endpoint and credential configuration.
+AgentKit works with OpenAI-compatible chat endpoints, including self-hosted inference servers. Configure your model through:
 
-## Manifest
+- `AGENTKIT_MODEL_ENDPOINT` — the endpoint URL.
+- `AGENTKIT_MODEL_NAME` — the model identifier.
+- `AGENTKIT_MODEL_API_KEY` — the provider credential, when required.
 
-`agentkit.yaml` accepts YAML 1.2 or JSON with the same versioned schema. Duplicate keys, explicit tags, anchors, aliases, merge keys and non-JSON scalar values are rejected. The parser is pinned in the npm lockfile.
+Keep credentials in your environment, not in source code. The included starter uses an offline demonstration when no endpoint is configured. The [invoice application](https://github.com/Zivora-Logic-Ventures/agentkit-cli/blob/dev/v1/examples/invoice-app.mjs) shows how a model can look up real database records through AgentKit's tool broker.
+
+## Control what agents can do
+
+Define permitted tools, environments, tenants and approval requirements in YAML or JSON.
 
 ```yaml
 version: 1
-project: invoice-agent
+project: my-agent
 tools:
   - id: echo
     environments: [test]
@@ -70,47 +86,94 @@ tools:
     approval: none
 ```
 
-## Create an agent
+Models propose actions; AgentKit checks those actions against the host's policy. Tools can connect to application code, HTTP services or supported MCP servers. Organization policies, signed identities and approval checks help keep access scoped to the correct application and tenant.
 
-```sh
-node src/cli.js new invoice-agent
-node src/cli.js diff --project invoice-agent
+The SDK provides encrypted secret envelopes and key rotation. Your application host manages authentication, key storage and credentials.
+
+## Develop and evaluate
+
+```bash
+zai doctor
+zai plan
+zai dev --plan
+zai dev --trusted-local
 ```
 
-Install AgentKit into the generated project from the qualified package or a local tarball and run `npm start`. Set `AGENTKIT_MODEL_ENDPOINT`, `AGENTKIT_MODEL_NAME` and `AGENTKIT_MODEL_API_KEY` to use an explicitly configured live model. Otherwise the starter uses deterministic offline inference.
+Use trusted local mode for your own code. On supported Linux hosts, `zai dev --sandbox` runs an offline agent in an isolated filesystem and network environment without silently falling back to unrestricted execution.
 
-## Isolated development
+Evaluate repeated scenarios with `zai eval`, check policy cases with `zai guard` and inspect saved run metadata with `zai trace`. The SDK records latency, token usage and scenario-level regressions.
 
-On Linux with user namespaces, util-linux (`unshare`, `setpriv`, `prlimit`) and the dynamic runtime loader available:
+## Manage project changes
 
-```sh
-zai dev --sandbox --project invoice-agent
+```bash
+zai add tool math.sum --plan
+zai add tool math.sum
+zai diff --project .
+zai rollback --project .
 ```
 
-Install the package inside the project before running. The offline runner stages a bounded project copy, drops capabilities, isolates the filesystem, network, PID and IPC namespaces, restricts Node filesystem and subprocess permissions, and caps execution time, address space and output. Unsupported hosts or failed setup return INCOMPLETE, without falling back to local execution.
+AgentKit produces repeatable plans, records managed changes and supports recovery from interrupted operations. Use `up` and `apply` to change the SDK version. Projects with an npm lockfile require the resolved target lockfile. Use `fix --project . --plan` to restore missing managed files without replacing user code.
+
+## Review security and release evidence
+
+```bash
+zai audit
+zai audit --online
+zai sbom
+```
+
+The audit reports source findings, dependency advisory results and incomplete checks. The online mode queries OSV with exact npm package names and versions. The SBOM command describes the components and relationships in an npm lockfile.
+
+Use `ship`, `check` or `status` with signed evidence to verify the exact release artifact. These commands verify evidence; deployment is handled by your application infrastructure.
 
 ## SDK
 
 ```js
-import { createBroker, createChatProvider, runAgent } from '@zivora/agentkit';
+import {
+  createBroker,
+  createChatProvider,
+  runAgent
+} from '@zivora/agentkit';
 ```
 
-See [the executable invoice-agent example](examples/agent-demo.mjs) for the broker, tool schema, model proposals and authorization flow. Run `npm run demo` from a source checkout. The HTTP integration test exercises the same flow through a local OpenAI-compatible endpoint.
+The [examples](https://github.com/Zivora-Logic-Ventures/agentkit-cli/tree/dev/v1/examples) show how to register tools, run an agent and protect sensitive operations with approvals. AgentKit does not require another Zivora product.
 
-## Database-backed agent
+## Benchmarks
 
-The [invoice application](examples/invoice-app.mjs) uses SQLite, parameterized queries, tenant-scoped tool execution and approval-protected deletion. Final qualification runs the packed SDK with a CPU-hosted language model against this application. The runtime and model downloads are revision- and checksum-pinned; no GPU or model API key is required.
+Measured development workloads on Linux:
 
-## Organization governance and advisory checks
+| Workload | p95 |
+|---|---:|
+| 10,000 dependency nodes | 13.19 ms |
+| 10,000 policy decisions | 53.27 ms |
+| 10,000 guard cases | 67.40 ms |
+| 1,000-file source scan | 177.86 ms |
+| 10,000-component SBOM | 86.92 ms |
+| Capability plan, apply and rollback | 27.10 ms |
 
-The SDK supports signed, short-lived identity assertions, project/environment-scoped roles, tenant membership and revision-bound approvals, signed policy packs and AES-256-GCM scope-bound secret envelopes with key rotation. Use an authenticated host and a persistent approval store. `zai audit --online` explicitly opts in to OSV lookups of exact npm dependency names and versions; partial results do not count as a clean audit.
+Real CPU qualification using llama.cpp and Qwen2.5-1.5B-Instruct passed 10 structured inference trials and 10 database-agent trials. The measured p95 was 1.13 seconds for inference and 3.99 seconds for the database agent in the first successful run.
 
-## Benchmarks and engineering
+See the [benchmark report](https://github.com/Zivora-Logic-Ventures/agentkit-cli/blob/dev/v1/docs/BENCHMARKS.md) for hardware, raw results and later measurements. Results identify the tested source and are not a claim about every model or workload.
 
-[Measured benchmarks](docs/BENCHMARKS.md) · [Release procedure](docs/RELEASE.md) · [V1 acceptance epic](https://github.com/Zivora-Logic-Ventures/agentkit-cli/issues/1)
+## Development
 
-Release status, acceptance criteria and integration coverage are tracked in GitHub issues. All V1 issues form a single release contract.
+```bash
+npm ci --ignore-scripts
+npm run check
+npm run pack:smoke
+npm run demo
+npm run benchmark
+```
 
-## Lockfile-aware upgrades
+See the [development guide](https://github.com/Zivora-Logic-Ventures/agentkit-cli/blob/dev/v1/docs/DEVELOPMENT.md) and [release procedure](https://github.com/Zivora-Logic-Ventures/agentkit-cli/blob/dev/v1/docs/RELEASE.md). The release workflow requires npm provenance and checks the published artifact against the tested package.
 
-Supply an npm v3 lockfile resolved for the exact target SDK version to `zai up --project PATH --target VERSION --lockfile RESOLVED.json --plan`. Apply the exact plan with `zai apply --project PATH --plan-file PLAN.json --lockfile RESOLVED.json`. The journal binds and restores package, lockfile and ownership metadata. Registry integrity declarations and the component graph are validated structurally; this does not install dependencies. Run `npm ci --ignore-scripts` separately to verify and install the resolved packages. `zai fix --project PATH --plan` produces a non-destructive repair plan; `--plan-file` restores only missing managed bytes matching their original ownership hash.
+## Maintainers and licensing
+
+AgentKit is an open-source project built and maintained by [Zivora Labs](https://www.zivoralabs.xyz).
+
+- Lead maintainer: [Williams Ashibuogwu](https://github.com/wbizmo)
+- License: [MIT](LICENSE), copyright 2026 Zivora Labs.
+- Dependencies: [Third-party notices](https://github.com/Zivora-Logic-Ventures/agentkit-cli/blob/dev/v1/THIRD_PARTY_NOTICES.md).
+- Security: [Security policy](https://github.com/Zivora-Logic-Ventures/agentkit-cli/blob/dev/v1/SECURITY.md) and **williams@zivoralabs.xyz**.
+
+Use, modify and distribute AgentKit under the MIT license, including for commercial applications, while retaining the copyright and license notices. See [Contributing](https://github.com/Zivora-Logic-Ventures/agentkit-cli/blob/dev/v1/CONTRIBUTING.md), [Governance](https://github.com/Zivora-Logic-Ventures/agentkit-cli/blob/dev/v1/GOVERNANCE.md) and the [Code of conduct](https://github.com/Zivora-Logic-Ventures/agentkit-cli/blob/dev/v1/CODE_OF_CONDUCT.md).

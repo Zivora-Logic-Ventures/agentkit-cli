@@ -1,20 +1,27 @@
-# Release procedure
+# Releases
 
-1. Run `npm run check`, `npm run pack:smoke`, `npm run demo` and `npm run benchmark` locally.
-2. Complete implementation and documentation issues #2–19, #22 and #23; approve the package name, license and provenance approach. Qualification issue #20 and publication issue #21 remain open until the corresponding events succeed.
-3. Run manual qualification against the consolidated main commit on Linux, Windows and macOS.
-4. Verify all 22 acceptance issues, the exact CPU-tested tarball hash, commit and model evidence using `npm run release:verify -- ARTIFACT REPORT ISSUES`. Smoke-test that same tarball; never repackage after qualification.
-5. Dispatch `publish.yml` with the successful qualification run ID for the exact same main commit.
-6. Verify the published registry integrity against the candidate tarball and perform a clean npm install with the CLI and SDK smoke checks. Close #20 only after qualification and #21 only after successful publication and registry verification, then complete the epic.
+AgentKit is distributed through [npm](https://www.npmjs.com/package/@zivora/agentkit) and [GitHub Releases](https://github.com/Zivora-Logic-Ventures/agentkit-cli/releases).
 
-## npm configuration
+## Verify an installation
 
-| Setting | Value |
-|---|---|
-| Workflow | `publish.yml` |
-| Environment | `npm-release` |
-| Repository secret | `AGENTKIT_TOKEN` |
-| Trusted publisher | `Zivora-Logic-Ventures/agentkit-cli` |
-| Package | `@zivora/agentkit` (subject to scope approval) |
+```bash
+npm view @zivora/agentkit@1.0.0 dist.integrity
+npm view @zivora/agentkit@1.0.0 dist.attestations --json
+npm install @zivora/agentkit@1.0.0
+npm audit signatures
+npx zai --version
+```
 
-Configure required reviewers and main-only deployment restrictions. The repository secret `AGENTKIT_TOKEN` supplies the granular npm publishing token. The workflow requires GitHub Actions OIDC (`id-token: write`) and `npm publish --provenance --access public` to generate a Sigstore-backed provenance attestation. npm requires a publicly accessible source repository; publication fails before using the token if repository visibility is not public. Review the repository and history before changing visibility. Post-publication checks require registry integrity, an npm provenance predicate and `npm audit signatures`. Never print credentials or fall back to unsigned publication.
+The publication workflow requires npm provenance, which links a package to its source and build environment. The published artifact must match the qualified tarball.
+
+## Maintainer procedure
+
+1. Run the development checks and resolve the implementation, documentation and licensing acceptance issues.
+2. Qualify the exact main commit on Linux, Windows and macOS, including real CPU inference.
+3. Verify the acceptance ledger, source commit, live-model report and package hash. Smoke-test the same tarball.
+4. Run the protected publication workflow with the successful qualification run ID.
+5. Verify registry integrity, provenance signatures and a clean installation. Record the completed release and close the qualification and publication issues.
+
+The workflow uses a repository publishing secret and GitHub Actions OIDC. Keep credentials outside source and output. The repository must be public for npm provenance. A failed provenance requirement blocks publication; there is no unsigned fallback.
+
+See [npm provenance documentation](https://docs.npmjs.com/generating-provenance-statements) for the verification model.

@@ -2,7 +2,7 @@
   "name": "@zivora/agentkit",
   "version": "1.0.0-dev.0",
   "private": true,
-  "description": "Zivora AgentKit — the command line for production AI systems",
+  "description": "Standalone CLI and SDK to build, evaluate, secure and manage AI applications.",
   "type": "module",
   "bin": {
     "zai": "./src/cli.js"
@@ -25,10 +25,41 @@
   "files": [
     "src/",
     "examples/",
-    "README.md"
+    "docs/",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "GOVERNANCE.md",
+    "CODE_OF_CONDUCT.md",
+    "CHANGELOG.md"
   ],
   "exports": "./src/index.js",
   "dependencies": {
     "yaml": "2.9.1"
-  }
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Zivora Labs",
+    "url": "https://www.zivoralabs.xyz"
+  },
+  "homepage": "https://github.com/Zivora-Logic-Ventures/agentkit-cli#readme",
+  "bugs": {
+    "url": "https://github.com/Zivora-Logic-Ventures/agentkit-cli/issues",
+    "email": "williams@zivoralabs.xyz"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "agentkit",
+    "cli",
+    "sdk",
+    "llm",
+    "evaluation",
+    "mcp",
+    "security",
+    "governance",
+    "ai-development"
+  ]
 }

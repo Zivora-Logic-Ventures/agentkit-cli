@@ -13,7 +13,7 @@ import { loadTrace } from './trace.js';
 import { evaluateDriver, verifyRelease, runLocalProject } from './workflow.js';
 import { runSandboxProject } from './sandbox.js';
 const version=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;
-const help=`zai — Zivora AgentKit development foundation
+const help=`zai — Zivora AgentKit — build, test and manage AI applications
 Usage: zai <command> [options] [--json]
   new NAME  Create an agent project in the current directory
   add tool NAME [--project PATH] [--plan]  Add native tool capability
@@ -41,7 +41,7 @@ Usage: zai <command> [options] [--json]
   --manifest PATH  Default: agentkit.yaml
   --cases PATH     Required for guard; JSON array of synthetic cases
   -j, --json       Machine-readable results
-  --version        Show development version
+  --version        Show installed version
 Exit codes: 0 success, 1 failed gate, 2 invalid input, 3 incomplete, 5 internal error.
 run may send input to the configured model endpoint. new creates a new directory only; diff is read-only.`;
 async function readJson(path,parse=strictJson) {

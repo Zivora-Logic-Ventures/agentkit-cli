@@ -1,5 +1,16 @@
 # Development
 
-Run the local verification commands in the README. Use the V1 acceptance epic to track implementation and review. Record measured workloads in [Benchmarks](BENCHMARKS.md).
+Install dependencies with `npm ci --ignore-scripts`. Use the commands below before submitting changes.
 
-Policy compilation copies rule scopes into private sets. Expected decision lookup is constant time for bounded request fields. Capability ordering uses iterative Kahn traversal with a lexicographic heap: O(E + V log V) time and O(V + E) space.
+```bash
+npm run check
+npm run pack:smoke
+npm run demo
+npm run benchmark
+```
+
+Keep changes small enough to review. Add tests for new behaviour and regressions, preserve existing public interfaces, and check the installed npm package rather than only the source checkout.
+
+Test policy changes with both allowed and denied operations. Keep credentials and private data out of fixtures and logs. Record benchmark inputs, hardware and raw measurements in the [benchmark guide](BENCHMARKS.md).
+
+The Linux sandbox tests require user namespaces and util-linux. Report unsupported or skipped tests separately from passing tests.
