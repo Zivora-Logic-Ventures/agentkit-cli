@@ -10,3 +10,4 @@ export { openNonceStore } from './nonce.js';
 export { createMcpTool } from './mcp.js';
 export { planUpgrade, applyUpgrade, rollbackUpgrade } from './lifecycle.js';
 export { evaluate, compareEvaluations } from './evaluation.js';
+export { saveTrace, loadTrace } from './trace.js';

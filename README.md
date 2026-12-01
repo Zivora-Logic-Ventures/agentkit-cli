@@ -23,6 +23,7 @@ The offline demo runs an invoice agent through its tool broker, allowing an auth
 | `new NAME` | Create a runnable agent project |
 | `diff --project PATH` | Inspect managed-file drift |
 | `up --plan`, `apply`, `rollback` | Journaled managed SDK-version changes |
+| `trace --trace-file PATH` | Verify and inspect persisted run metadata |
 | `doctor` | Validate project manifest (JSON syntax) |
 | `guard` | Evaluate policy against synthetic scenarios |
 | `check`, `status` | Inspect required release evidence |

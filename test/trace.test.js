@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {saveTrace,loadTrace} from '../src/trace.js';
+const fixture=async fn=>{const dir=await mkdtemp(join(tmpdir(),'zai-trace-'));try{await fn(join(dir,'trace.json'));}finally{await rm(dir,{recursive:true,force:true});}};
+const run={status:'PASS',reason:'FINAL_TEXT',text:'secret response',usage:{total_tokens:5},trace:[{step:0,tool:'read',status:'PASS',decisionId:'a'.repeat(64)}]};
+const binding={project:'invoice',policyHash:'b'.repeat(64),configHash:'c'.repeat(64)};
+test('trace persists only approved fields, with digest and binding',()=>fixture(async path=>{const r=await saveTrace(path,run,binding);assert.deepEqual(await loadTrace(path),r);assert.ok(!JSON.stringify(r).includes('secret'));assert.equal(r.events[0].tool,'read');assert.equal(r.tokens,5);await assert.rejects(saveTrace(path,run,binding));}));
+test('tampered traces fail verification',()=>fixture(async path=>{await saveTrace(path,run,binding);const r=JSON.parse(await readFile(path));r.events[0].tool='write';await writeFile(path,JSON.stringify(r));await assert.rejects(loadTrace(path));}));
+test('invalid and overlong fields never persist',()=>fixture(async path=>{await assert.rejects(saveTrace(path,{...run,trace:[{step:0,tool:'secret with spaces',status:'PASS',decisionId:null}]},binding));}));
+test('CLI displays verified trace only',()=>fixture(async path=>{await saveTrace(path,run,binding);const {spawnSync}=await import('node:child_process');const {fileURLToPath}=await import('node:url');const r=spawnSync(process.execPath,[fileURLToPath(new URL('../src/cli.js',import.meta.url)),'trace','--trace-file',path,'-j'],{encoding:'utf8'});assert.equal(r.status,0);assert.equal(JSON.parse(r.stdout).events[0].tool,'read');}));

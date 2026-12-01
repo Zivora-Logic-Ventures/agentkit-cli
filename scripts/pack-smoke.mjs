@@ -8,7 +8,7 @@ const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const run = (args, cwd) => execFileSync(npm, args, { cwd, encoding: 'utf8', shell: process.platform === 'win32', timeout: 120000 });
 try {
   const [packed] = JSON.parse(run(['pack','--json','--ignore-scripts','--pack-destination',tmp],process.cwd()));
-  const expected = ['README.md','examples/agentkit.yaml','examples/guard.json','examples/capabilities.json','examples/agent-demo.mjs','package.json','src/cli.js','src/core.js','src/graph.js','src/broker.js','src/adapter.js','src/provider.js','src/agent.js','src/json.js','src/index.js','src/project.js','src/nonce.js','src/mcp.js','src/lifecycle.js','src/evaluation.js'];
+  const expected = ['README.md','examples/agentkit.yaml','examples/guard.json','examples/capabilities.json','examples/agent-demo.mjs','package.json','src/cli.js','src/core.js','src/graph.js','src/broker.js','src/adapter.js','src/provider.js','src/agent.js','src/json.js','src/index.js','src/project.js','src/nonce.js','src/mcp.js','src/lifecycle.js','src/evaluation.js','src/trace.js'];
   assert.deepEqual(packed.files.map(f=>f.path).sort(),expected.sort());
   run(['install','--ignore-scripts','--no-audit','--no-fund','--no-package-lock','--prefix',tmp,join(tmp,packed.filename)],process.cwd());
   const root=join(tmp,'node_modules','@zivora','agentkit');
