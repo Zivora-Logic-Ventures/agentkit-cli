@@ -16,7 +16,13 @@ jobs:
     environment: npm-release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-node@v4
+      - name: Require public source for npm provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY" --jq '.visibility' | grep -Fx public
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
@@ -35,14 +41,15 @@ jobs:
           packages=(*.tgz)
           [[ ${#packages[@]} -eq 1 ]]
           tar -xOf "${packages[0]}" package/package.json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const p=JSON.parse(s);if(p.private!==false||p.version!=="1.0.0"||p.name!=="@zivora/agentkit"||!p.license||p.license==="UNLICENSED")process.exit(1)})'
-      - name: Publish (trusted OIDC or explicitly configured token)
+      - name: Publish exact qualified tarball with signed provenance
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.AGENTKIT_TOKEN }}
         run: |
           set -euo pipefail
           node -e 'const v=process.version.slice(1).split(".").map(Number);if(v[0]<24)process.exit(1)'
           npm --version
-          npm publish candidate/*.tgz --access public --ignore-scripts
+          test -n "$NODE_AUTH_TOKEN" || { echo 'AGENTKIT_TOKEN is required'; exit 1; }
+          npm publish candidate/*.tgz --access public --ignore-scripts --provenance
       - name: Verify published registry artifact and clean install
         env:
           NODE_AUTH_TOKEN: ''
@@ -59,8 +66,10 @@ jobs:
             sleep 5
           done
           [[ "$actual" == "$expected" ]]
+          npm view @zivora/agentkit@1.0.0 dist.attestations --json --registry=https://registry.npmjs.org | jq -e '.provenance.predicateType == "https://slsa.dev/provenance/v1" or .provenance.predicateType == "https://slsa.dev/provenance/v0.2"'
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
-          npm install --prefix "$work" --cache "$work/cache" --registry=https://registry.npmjs.org --ignore-scripts --no-audit --no-fund --no-package-lock @zivora/agentkit@1.0.0
+          npm install --prefix "$work" --cache "$work/cache" --registry=https://registry.npmjs.org --ignore-scripts --no-audit --no-fund @zivora/agentkit@1.0.0
+          (cd "$work"; npm audit signatures --registry=https://registry.npmjs.org)
           [[ "$(node "$work/node_modules/@zivora/agentkit/src/cli.js" --version)" == '1.0.0' ]]
           (cd "$work"; node --input-type=module -e 'import {createBroker,runAgent,createChatProvider} from "@zivora/agentkit"; if([createBroker,runAgent,createChatProvider].some(v=>typeof v!=="function"))process.exit(1)')

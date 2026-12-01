@@ -13,8 +13,8 @@
 |---|---|
 | Workflow | `publish.yml` |
 | Environment | `npm-release` |
-| Fallback environment secret | `NPM_TOKEN` |
+| Repository secret | `AGENTKIT_TOKEN` |
 | Trusted publisher | `Zivora-Logic-Ventures/agentkit-cli` |
 | Package | `@zivora/agentkit` (subject to scope approval) |
 
-Configure required reviewers and main-only deployment restrictions. Prefer trusted publishing; use a granular, short-lived token only if needed. Keep credentials outside source and output. Use a provenance mechanism appropriate for the repository visibility.
+Configure required reviewers and main-only deployment restrictions. The repository secret `AGENTKIT_TOKEN` supplies the granular npm publishing token. The workflow requires GitHub Actions OIDC (`id-token: write`) and `npm publish --provenance --access public` to generate a Sigstore-backed provenance attestation. npm requires a publicly accessible source repository; publication fails before using the token if repository visibility is not public. Review the repository and history before changing visibility. Post-publication checks require registry integrity, an npm provenance predicate and `npm audit signatures`. Never print credentials or fall back to unsigned publication.

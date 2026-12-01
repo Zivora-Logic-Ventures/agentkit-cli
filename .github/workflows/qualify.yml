@@ -34,7 +34,7 @@ jobs:
           [[ "$(git rev-parse --show-object-format)" == "$format" ]]
           git config --local --unset-all credential.helper || true
           git config --global --unset-all credential.https://github.com.helper || true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: ${{ matrix.node }}
       - run: npm ci --ignore-scripts --no-audit --no-fund
@@ -61,19 +61,19 @@ jobs:
           [[ "$(git rev-parse --show-object-format)" == "$format" ]]
           git config --local --unset-all credential.helper || true
           git config --global --unset-all credential.https://github.com.helper || true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: bash scripts/cpu-model-ci.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: live-inference-evidence
           path: evidence/live-inference.json
           if-no-files-found: warn
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: cpu-tested-package
           path: candidate/*.tgz
@@ -100,7 +100,7 @@ jobs:
           [[ "$(git rev-parse --show-object-format)" == "$format" ]]
           git config --local --unset-all credential.helper || true
           git config --global --unset-all credential.https://github.com.helper || true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
@@ -126,7 +126,7 @@ jobs:
           npm run pack:smoke -- "${packages[0]}"
           cd candidate
           sha256sum *.tgz > SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: qualified-npm-package
           path: candidate/
