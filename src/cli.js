@@ -16,6 +16,7 @@ import { runAdversarialSuite } from './redteam.js';
 import { planResolvedUpgrade, unwrapResolvedUpgrade } from './resolve-lock.js';
 import { evaluateDriver, verifyRelease, runLocalProject } from './workflow.js';
 import { runSandboxProject } from './sandbox.js';
+import { runLocalApplication } from './services.js';
 const version=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;
 const help=`zai — Zivora AgentKit — build, test and manage AI applications
 Usage: zai <command> [options] [--json]
@@ -40,6 +41,7 @@ Usage: zai <command> [options] [--json]
   audit --deep  Include bounded Git-history credential analysis
   dev --plan [--project PATH]  Preview local runtime
   dev --trusted-local [--project PATH]  Run trusted local agent
+  dev --trusted-local --services [--project PATH]  Run local API and worker
   dev --sandbox [--project PATH]  Run offline in Linux namespaces
   eval --trusted-local --driver PATH --cases PATH --model NAME [--trials N] [--dataset-config PATH]
   ship --artifact PATH --evidence PATH  Verify signed release evidence
@@ -86,7 +88,7 @@ function normalizeFlags(v,cmd){
 }
 async function main() {
   let parsed;
-  try { parsed=parseArgs({allowPositionals:true,options:{'resolve-lockfile':{type:'boolean'},yes:{type:'boolean',short:'y'},yolo:{type:'boolean'},'dry-run':{type:'boolean'},safe:{type:'boolean'},fast:{type:'boolean'},full:{type:'boolean'},strict:{type:'boolean'},prod:{type:'boolean'},proof:{type:'boolean'},quiet:{type:'boolean',short:'q'},verbose:{type:'boolean',short:'v'},redteam:{type:'boolean'},count:{type:'string'},app:{type:'boolean'},manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},lockfile:{type:'string'},'trace-file':{type:'string'},binding:{type:'string'},'trusted-local':{type:'boolean'},sandbox:{type:'boolean'},online:{type:'boolean'},deep:{type:'boolean'},format:{type:'string'},finalize:{type:'boolean'},'recover-lock':{type:'boolean'},driver:{type:'string'},model:{type:'string'},trials:{type:'string'},'dataset-config':{type:'string'},artifact:{type:'string'},evidence:{type:'string'},cases:{type:'string'},graph:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
+  try { parsed=parseArgs({allowPositionals:true,options:{'resolve-lockfile':{type:'boolean'},yes:{type:'boolean',short:'y'},yolo:{type:'boolean'},'dry-run':{type:'boolean'},safe:{type:'boolean'},fast:{type:'boolean'},full:{type:'boolean'},strict:{type:'boolean'},prod:{type:'boolean'},proof:{type:'boolean'},quiet:{type:'boolean',short:'q'},verbose:{type:'boolean',short:'v'},redteam:{type:'boolean'},count:{type:'string'},app:{type:'boolean'},manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},lockfile:{type:'string'},'trace-file':{type:'string'},binding:{type:'string'},'trusted-local':{type:'boolean'},sandbox:{type:'boolean'},services:{type:'boolean'},online:{type:'boolean'},deep:{type:'boolean'},format:{type:'string'},finalize:{type:'boolean'},'recover-lock':{type:'boolean'},driver:{type:'string'},model:{type:'string'},trials:{type:'string'},'dataset-config':{type:'string'},artifact:{type:'string'},evidence:{type:'string'},cases:{type:'string'},graph:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
   const {values:v,positionals:p}=parsed;
   if(v.help||!process.argv.slice(2).length){console.log(help);return 0;}
   if(v.version&&!p.length){console.log(version);return 0;}
@@ -128,12 +130,13 @@ async function main() {
     try{const manifest=await readJson(v.manifest??'agentkit.yaml',parseManifest);const result=cmd==='eval'?await evaluateDriver({manifest,corpus:await readJson(v.cases),driver:v.driver,model:v.model,datasetConfig:v['dataset-config']===undefined?undefined:await readJson(v['dataset-config']),trials:v.trials===undefined?3:Number(v.trials)}):await verifyRelease({manifest,artifact:v.artifact,evidence:await readJson(v.evidence),publicKey:process.env.AGENTKIT_RELEASE_PUBLIC_KEY});emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:result.status==='DENIED'?4:3;}catch{emit({schema:1,status:'FAIL',code:'WORKFLOW_INPUT_INVALID'},v.json);return 2;}
   }
   if(['plan','audit','sbom','dev'].includes(cmd)){
-    if(p.length!==1||Object.keys(v).some(k=>!['json','project',...(cmd==='dev'?['plan','trusted-local','sandbox']:cmd==='audit'?['online','deep']:cmd==='sbom'?['format']:[])].includes(k))||(cmd==='dev'&&(['plan','trusted-local','sandbox'].filter(k=>v[k]).length!==1)))return 2;
-    try{const root=v.project??process.cwd();const result=cmd==='audit'?await nativeAudit(root,{online:v.online??false,history:v.deep??false}):cmd==='sbom'?await nativeSbom(root,{format:v.format??'cyclonedx',sourceDateEpoch:/^\d+$/.test(process.env.SOURCE_DATE_EPOCH??'')?Number(process.env.SOURCE_DATE_EPOCH):undefined}):cmd==='dev'&&v.sandbox?await runSandboxProject(root):cmd==='dev'&&v['trusted-local']?await runLocalProject(root):await nativePlan(root,cmd==='dev');emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:result.status==='DENIED'?4:3;}catch{emit({schema:1,status:'FAIL',code:'NATIVE_PROJECT_OPERATION_FAILED'},v.json);return 2;}
+    if(v.services&&!v['trusted-local'])return 2;
+    if(p.length!==1||Object.keys(v).some(k=>!['json','project',...(cmd==='dev'?['plan','trusted-local','sandbox','services']:cmd==='audit'?['online','deep']:cmd==='sbom'?['format']:[])].includes(k))||(cmd==='dev'&&(['plan','trusted-local','sandbox'].filter(k=>v[k]).length!==1)))return 2;
+    try{const root=v.project??process.cwd();if(cmd==='dev'&&v.services){const controller=new AbortController(),stop=()=>controller.abort();process.once('SIGINT',stop);process.once('SIGTERM',stop);try{const r=await runLocalApplication(root,{signal:controller.signal,onReady:()=>console.error('Local services ready')});emit(r,v.json);return r.status==='PASS'?0:3;}finally{process.removeListener('SIGINT',stop);process.removeListener('SIGTERM',stop);}}const result=cmd==='audit'?await nativeAudit(root,{online:v.online??false,history:v.deep??false}):cmd==='sbom'?await nativeSbom(root,{format:v.format??'cyclonedx',sourceDateEpoch:/^\d+$/.test(process.env.SOURCE_DATE_EPOCH??'')?Number(process.env.SOURCE_DATE_EPOCH):undefined}):cmd==='dev'&&v.sandbox?await runSandboxProject(root):cmd==='dev'&&v['trusted-local']?await runLocalProject(root):await nativePlan(root,cmd==='dev');emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:result.status==='DENIED'?4:3;}catch{emit({schema:1,status:'FAIL',code:'NATIVE_PROJECT_OPERATION_FAILED'},v.json);return 2;}
   }
   const allowed={doctor:[],guard:['cases'],check:[],status:[],graph:['graph'],run:['provider','messages']};
   const specific=['cases','graph','provider','messages','plan'];
-  if(['resolve-lockfile','redteam','count','binding','app','lockfile','trusted-local','sandbox','online','deep','format','driver','model','trials','dataset-config','artifact','evidence','finalize','recover-lock'].some(k=>v[k]!==undefined)||v['trace-file']!==undefined||v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
+  if(['resolve-lockfile','redteam','count','binding','app','lockfile','trusted-local','sandbox','services','online','deep','format','driver','model','trials','dataset-config','artifact','evidence','finalize','recover-lock'].some(k=>v[k]!==undefined)||v['trace-file']!==undefined||v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
   if(['graph','run'].includes(cmd)){
     let result;
     try{

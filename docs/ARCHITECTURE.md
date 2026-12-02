@@ -26,3 +26,7 @@ The broker cannot constrain arbitrary code inside trusted registered handlers. U
 Provider cost estimates use reported usage, not a billing guarantee. Rate limits in individual connectors are local to their instance. OpenAPI supports explicitly selected static GET and POST operations with required scalar schemas, not arbitrary OpenAPI documents. Source AST analysis covers JavaScript; unsupported syntax and incomplete history are reported rather than silently cleared. SPDX inventory does not invent license or download information. Evidence retention in physical storage and deployment infrastructure remain host responsibilities.
 
 See [CLI reference](CLI.md), [benchmarks](BENCHMARKS.md), [release verification](RELEASE.md) and [security reporting](../SECURITY.md). Qualification evidence identifies the exact tested commit and artifact; development results do not establish qualification of a later release.
+
+## Additional host controls
+
+`createBroker` and `createGovernedBroker` accept an optional versioned `argumentPolicy` with exact allowed scalar values for every argument of each permitted tool. Missing rules deny execution. An optional `approvalQuorum` requires multiple distinct Ed25519 signers over the same approval payload, with persistent nonce consumption; it cannot widen the underlying policy. Identity expiration is checked again after approval storage completes. These controls bind into the approval policy hash. Trusted handlers remain responsible for interpreting arguments and enforcing their actual resource effects.
