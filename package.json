@@ -1,7 +1,7 @@
 {
   "name": "zivora-agentkit",
-  "version": "1.0.0-dev.0",
-  "private": true,
+  "version": "1.0.0",
+  "private": false,
   "description": "Standalone CLI and SDK to build, evaluate, secure and manage AI applications.",
   "type": "module",
   "bin": {

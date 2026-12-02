@@ -1,5 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {constants} from 'node:fs';
+import {constants,readFileSync} from 'node:fs';
+const sdkVersion=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
 import {lstat,realpath,mkdir,writeFile,open,link,unlink} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {strictJson} from './json.js';
@@ -33,7 +34,7 @@ process.exitCode=result.status==='PASS'?0:3;
 `;
 function starterFiles(name,version,application=false){const files= {'.gitignore':'node_modules/\n.env\n.env.*\n!.env.example\n','agentkit.yaml':json({version:1,project:name,tools:[{id:'echo',environments:['test'],tenants:['local'],approval:'none'}]}),'package.json':json({name,private:true,version:'0.0.0',type:'module',scripts:{start:'node agent.mjs'},dependencies:{'zivora-agentkit':version}}),'agent.mjs':agent};if(application){const pkg=JSON.parse(files['package.json']);pkg.dependencies.pg='8.16.3';Object.assign(pkg.scripts,{api:'node api.mjs',worker:'node worker.mjs','db:migrate':'node migrate.mjs'});files['package.json']=json(pkg);Object.assign(files,applicationTemplate());}return files;}
 // Exclusive creation: never replace existing files or clean up a directory on failure.
-export async function createProject(parent,name,version='1.0.0-dev.0',{application=false}={}){
+export async function createProject(parent,name,version=sdkVersion,{application=false}={}){
   if(typeof application!=='boolean'||!validName(name)||typeof version!=='string'||!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version))throw Error('Invalid project name or version');
   const base=await realpath(parent);if(!(await lstat(base)).isDirectory())throw Error('Invalid parent');
   const root=join(base,name);await mkdir(root,{mode:0o700});
@@ -59,8 +60,8 @@ async function prepareRepair(path,version){
   const body={schema:1,scope:'missing-managed-file-repair',root:base,project:state.project,version,status:unresolved.some(e=>e.state!=='MISSING')?'FAIL':unresolved.length?'INCOMPLETE':'PASS',inventoryHash:digest(state),restore,unresolved};
   return {plan:{...body,id:digest(body)},root:base,files};
 }
-export async function planRepair(path,version='1.0.0-dev.0'){return (await prepareRepair(path,version)).plan;}
-export async function applyRepair(path,plan,version='1.0.0-dev.0'){
+export async function planRepair(path,version=sdkVersion){return (await prepareRepair(path,version)).plan;}
+export async function applyRepair(path,plan,version=sdkVersion){
   const p=await prepareRepair(path,version);if(p.plan.status!=='PASS'||digest(plan)!==digest(p.plan))throw Error('Stale or unresolved repair plan');
   for(const name of p.plan.restore){const tmp=join(p.root,'.agentkit-repair-'+randomUUID());const file=await open(tmp,'wx',0o600);try{await file.writeFile(p.files[name]);await file.sync();}finally{await file.close();}try{await link(tmp,join(p.root,name));}finally{await unlink(tmp);}}
   const result=await inspectProject(p.root);return {schema:1,status:result.status,scope:p.plan.scope,id:p.plan.id,restored:p.plan.restore};

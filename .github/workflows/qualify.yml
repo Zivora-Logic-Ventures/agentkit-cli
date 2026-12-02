@@ -259,9 +259,38 @@ jobs:
             codeql-results/*.sarif
           if-no-files-found: warn
           retention-days: 14
+  scale:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Fetch exact source
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SHA" =~ ^[a-f0-9]{64}$ ]]; then format=sha256; elif [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]; then format=sha1; else exit 1; fi
+          git init --object-format="$format" .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Full scale measurements and fault injection
+        run: |
+          mkdir -p evidence
+          node scripts/scale-qualification.mjs --full > evidence/scale.json
+          node -e 'const r=require("./evidence/scale.json");if(r.status!=="PASS"||r.mode!=="full"||r.sourceCommit!==process.env.GITHUB_SHA)process.exit(1); console.log(JSON.stringify({status:r.status,hardware:r.hardware,measurements:r.results.map(x=>({id:x.id,p95Ms:x.p95Ms,repetitions:x.repetitions}))},null,2))'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: scale-qualification-evidence
+          path: evidence/scale.json
+          if-no-files-found: warn
+          retention-days: 14
   candidate:
     if: inputs.release && github.ref == 'refs/heads/main'
-    needs: [test, live-inference, postgres, security-sbom, codeql]
+    needs: [test, live-inference, postgres, security-sbom, codeql, scale]
     runs-on: ubuntu-latest
     steps:
       - name: Fetch exact repository commit
