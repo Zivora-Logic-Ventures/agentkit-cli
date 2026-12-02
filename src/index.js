@@ -34,3 +34,4 @@ export { resolveNpmLockfile, planResolvedUpgrade, unwrapResolvedUpgrade } from '
 export { runLocalServices, runLocalApplication, validateLocalDatabase } from './services.js';
 export { confirmDeployment, signDeploymentReceipt } from './deployment.js';
 export { signProjectPolicy, verifyProjectPolicy, createSignedProjectBroker, createSignedGovernedBroker, signPluginPack, loadPluginPack } from './policy-pack.js';
+export { planRemediation, signRemediation, stageRemediation, discardRemediation } from './remediation.js';
