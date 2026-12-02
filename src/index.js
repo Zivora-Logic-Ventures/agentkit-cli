@@ -37,3 +37,4 @@ export { signProjectPolicy, verifyProjectPolicy, createSignedProjectBroker, crea
 export { planRemediation, signRemediation, stageRemediation, discardRemediation } from './remediation.js';
 export { createReadOnlyFileTool, createFixedProcessTool, createScopedDataTool, createSecretHttpTool } from './resources.js';
 export { purgeExpiredRunEvidence } from './telemetry.js';
+export { planCapabilityBatch } from './lifecycle.js';

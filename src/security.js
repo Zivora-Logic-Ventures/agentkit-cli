@@ -9,7 +9,7 @@ const maxSize=524288;
 async function read(path){const s=await lstat(path);if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>maxSize)throw Error('unsafe file');const f=await open(path,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0));try{const st=await f.stat();if(st.dev!==s.dev||st.ino!==s.ino||!st.isFile()||st.nlink!==1)throw Error('changed file');const b=Buffer.alloc(s.size+1);let n=0;while(n<b.length){const {bytesRead}=await f.read(b,n,b.length-n,null);if(!bytesRead)break;n+=bytesRead;}if(n>s.size)throw Error('size changed');return new TextDecoder('utf-8',{fatal:true}).decode(b.subarray(0,n));}finally{await f.close();}}
 // Bounded, read-only heuristic checks. No execution, no network and no matched credential text.
 export async function scanProject(path,{maxFiles=10000,maxEntries=50000,maxBytes=33554432}={}){
-  if(![[maxFiles,10000],[maxEntries,100000],[maxBytes,134217728]].every(([n,m])=>Number.isSafeInteger(n)&&n>0&&n<=m))throw Error('invalid scan budget');
+  if(![[maxFiles,50000],[maxEntries,250000],[maxBytes,134217728]].every(([n,m])=>Number.isSafeInteger(n)&&n>0&&n<=m))throw Error('invalid scan budget');
   const st=await lstat(path);if(!st.isDirectory()||st.isSymbolicLink())throw Error('unsafe root');const root=await realpath(path);
   const coverage={scanned:0,skipped:0,excluded:0,bytes:0,entries:0,astScanned:0,astSkipped:0};const findings=[];let limited=false;
   const finding=(file,line,rule,severity)=>{if(findings.length>=10000){limited=true;return;}findings.push({file,line,rule,severity});};

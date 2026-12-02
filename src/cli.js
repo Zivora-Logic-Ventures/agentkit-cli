@@ -9,7 +9,7 @@ import { parseManifest } from './manifest.js';
 import { nativePlan, nativeAudit, nativeSbom } from './standalone.js';
 import { createChatProvider } from './provider.js';
 import { createProject, inspectProject, planRepair, applyRepair } from './project.js';
-import { planUpgrade, applyUpgrade, rollbackUpgrade, planCapability, finalizeUpgrade, recoverUpgradeLock } from './lifecycle.js';
+import { planUpgrade, applyUpgrade, rollbackUpgrade, planCapability, planCapabilityBatch, finalizeUpgrade, recoverUpgradeLock } from './lifecycle.js';
 import { loadTrace } from './trace.js';
 import { loadRunEvidence } from './telemetry.js';
 import { runAdversarialSuite } from './redteam.js';
@@ -23,6 +23,7 @@ const help=`zai — Zivora AgentKit — build, test and manage AI applications
 Usage: zai <command> [options] [--json]
   new NAME [--app]  Create an agent or PostgreSQL application
   add tool NAME [--project PATH] [--plan]  Add native tool capability
+  add --declarations PATH --project PATH [--plan]  Add approval-required custom tool declarations
   apply --project PATH --finalize  Finalize completed transaction
   rollback --project PATH --recover-lock  Recover a dead local process lock
   diff --project PATH  Inspect managed file drift
@@ -93,7 +94,7 @@ function normalizeFlags(v,cmd){
 }
 async function main() {
   let parsed;
-  try { parsed=parseArgs({allowPositionals:true,options:{'resolve-lockfile':{type:'boolean'},yes:{type:'boolean',short:'y'},yolo:{type:'boolean'},'dry-run':{type:'boolean'},safe:{type:'boolean'},fast:{type:'boolean'},full:{type:'boolean'},strict:{type:'boolean'},prod:{type:'boolean'},proof:{type:'boolean'},quiet:{type:'boolean',short:'q'},verbose:{type:'boolean',short:'v'},redteam:{type:'boolean'},count:{type:'string'},app:{type:'boolean'},manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},edits:{type:'string'},approval:{type:'string'},lockfile:{type:'string'},'trace-file':{type:'string'},binding:{type:'string'},'trusted-local':{type:'boolean'},sandbox:{type:'boolean'},services:{type:'boolean'},online:{type:'boolean'},deep:{type:'boolean'},format:{type:'string'},finalize:{type:'boolean'},'recover-lock':{type:'boolean'},driver:{type:'string'},model:{type:'string'},trials:{type:'string'},'dataset-config':{type:'string'},artifact:{type:'string'},'deployment-config':{type:'string'},evidence:{type:'string'},cases:{type:'string'},graph:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
+  try { parsed=parseArgs({allowPositionals:true,options:{'resolve-lockfile':{type:'boolean'},yes:{type:'boolean',short:'y'},yolo:{type:'boolean'},'dry-run':{type:'boolean'},safe:{type:'boolean'},fast:{type:'boolean'},full:{type:'boolean'},strict:{type:'boolean'},prod:{type:'boolean'},proof:{type:'boolean'},quiet:{type:'boolean',short:'q'},verbose:{type:'boolean',short:'v'},redteam:{type:'boolean'},count:{type:'string'},app:{type:'boolean'},manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},edits:{type:'string'},declarations:{type:'string'},approval:{type:'string'},lockfile:{type:'string'},'trace-file':{type:'string'},binding:{type:'string'},'trusted-local':{type:'boolean'},sandbox:{type:'boolean'},services:{type:'boolean'},online:{type:'boolean'},deep:{type:'boolean'},format:{type:'string'},finalize:{type:'boolean'},'recover-lock':{type:'boolean'},driver:{type:'string'},model:{type:'string'},trials:{type:'string'},'dataset-config':{type:'string'},artifact:{type:'string'},'deployment-config':{type:'string'},evidence:{type:'string'},cases:{type:'string'},graph:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
   const {values:v,positionals:p}=parsed;
   if(v.help||!process.argv.slice(2).length){console.log(help);return 0;}
   if(v.version&&!p.length){console.log(version);return 0;}
@@ -102,6 +103,10 @@ async function main() {
   if(cmd==='new'||cmd==='diff'){
     if(Object.keys(v).some(k=>!['json','project',...(cmd==='new'?['app']:[])].includes(k))||(cmd==='new'?(p.length!==2||v.project!==undefined):(p.length!==1||!v.project))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
     try{const result=cmd==='new'?await createProject(process.cwd(),p[1],version,{application:v.app??false}):await inspectProject(v.project);emit(result,v.json);return result.status==='PASS'?0:1;}catch{emit({schema:1,status:'FAIL',code:'PROJECT_OPERATION_FAILED'},v.json);return 2;}
+  }
+  if(cmd==='add'&&v.declarations!==undefined){
+    if(p.length!==1||Object.keys(v).some(k=>!['json','project','plan','declarations'].includes(k)))return 2;
+    try{const root=v.project??process.cwd(),plan=await planCapabilityBatch(root,await readJson(v.declarations));emit(v.plan?plan:await applyUpgrade(root,plan),v.json);return 0;}catch{emit({status:'FAIL',code:'CAPABILITY_OPERATION_FAILED'},v.json);return 1;}
   }
   if(cmd==='add'){
     if(p.length!==3||p[1]!=='tool'||Object.keys(v).some(k=>!['json','project','plan'].includes(k)))return 2;
@@ -145,7 +150,7 @@ async function main() {
   }
   const allowed={doctor:[],guard:['cases'],check:[],status:[],graph:['graph'],run:['provider','messages']};
   const specific=['cases','graph','provider','messages','plan'];
-  if(['resolve-lockfile','redteam','count','binding','app','lockfile','trusted-local','sandbox','services','online','deep','format','driver','model','trials','dataset-config','artifact','evidence','deployment-config','edits','approval','finalize','recover-lock'].some(k=>v[k]!==undefined)||v['trace-file']!==undefined||v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
+  if(['resolve-lockfile','redteam','count','binding','app','lockfile','trusted-local','sandbox','services','online','deep','format','driver','model','trials','dataset-config','artifact','evidence','deployment-config','edits','approval','declarations','finalize','recover-lock'].some(k=>v[k]!==undefined)||v['trace-file']!==undefined||v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
   if(['graph','run'].includes(cmd)){
     let result;
     try{

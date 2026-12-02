@@ -45,3 +45,7 @@ A local 10,000-case run of the new controlled agent/broker fixture corpus (seed 
 ## Independent security and inventory checks
 
 [Run 46768489065](https://github.com/Zivora-Logic-Ventures/agentkit-cli/actions/runs/46768489065) passed the 200-test hosted suite (3 namespace tests skipped), packed installation, npm audit (0 reported vulnerabilities), both runtime dependency registry signatures, OSV exact-version known-vulnerable and actual inventory checks, and official CycloneDX 1.6 and SPDX 2.3 schema validation. CodeQL security-extended reported 6 findings, 0 blocking high/error findings. The six nonblocking findings still require release review. The local suite using the recovered source and verified dependency tarballs, plus CLI/automatic-resolution changes, passed 210/210, no skips. Resolution tests used controlled fixtures; actual registry resolution must be qualified separately.
+
+## Extended scale qualification
+
+`scripts/scale-qualification.mjs --full` records cold first-run and warm p50/p95/max, CPU time, corpus identities, source commit and peak RSS for scaffolding, 1/10/100 custom declarations, 1k–100k graph nodes, 100–10k fixture evaluations and adversarial cases, 10k/50k component inventories in both formats, and 1k–250k filesystem entries (up to 50k eligible JavaScript files). It stages and discards signed 1/10/50k tracked edits and injects an interruption halfway through each size. `--smoke` only checks the harness with one measurement per workload and smaller filesystem/edit fixtures. Smoke measurements are not full-scale acceptance.
