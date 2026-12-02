@@ -166,6 +166,7 @@ jobs:
         run: |
           set -o pipefail
           npm run check 2>&1 | tee evidence/test.log
+          node --experimental-test-coverage --test 2>&1 | tee evidence/coverage.txt
           npm run pack:smoke 2>&1 | tee evidence/pack.log
       - name: Registry advisories and signatures
         run: |
