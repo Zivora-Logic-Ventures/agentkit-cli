@@ -35,3 +35,5 @@ export { runLocalServices, runLocalApplication, validateLocalDatabase } from './
 export { confirmDeployment, signDeploymentReceipt } from './deployment.js';
 export { signProjectPolicy, verifyProjectPolicy, createSignedProjectBroker, createSignedGovernedBroker, signPluginPack, loadPluginPack } from './policy-pack.js';
 export { planRemediation, signRemediation, stageRemediation, discardRemediation } from './remediation.js';
+export { createReadOnlyFileTool, createFixedProcessTool, createScopedDataTool, createSecretHttpTool } from './resources.js';
+export { purgeExpiredRunEvidence } from './telemetry.js';

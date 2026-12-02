@@ -1,7 +1,7 @@
 import {createPrivateKey,createPublicKey,sign,verify} from 'node:crypto';
 import {digest} from './core.js';
 import {strictJson} from './json.js';
-import {open,lstat} from 'node:fs/promises';
+import {open,lstat,unlink} from 'node:fs/promises';
 import {constants} from 'node:fs';
 const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
@@ -40,3 +40,5 @@ export async function exportRunEvidence({endpoint,allowLoopbackHttp=false,token,
 }
 export async function saveRunEvidence(path,envelope,binding,key){const r=verifyRunEvidence(envelope,binding,key);if(r.status!=='PASS')throw Error('Invalid run evidence');const f=await open(path,'wx',0o600);try{await f.writeFile(JSON.stringify({payload:r.evidence,signature:envelope.signature},null,2)+'\n');await f.sync();}finally{await f.close();}return r;}
 export async function loadRunEvidence(path,binding,key){try{const before=await lstat(path);if(!before.isFile()||before.nlink!==1||before.size>65536)throw Error();const f=await open(path,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0));try{const info=await f.stat();if(!info.isFile()||info.nlink!==1||info.dev!==before.dev||info.ino!==before.ino||info.size>65536)throw Error();const buf=Buffer.alloc(65537);let n=0;while(n<buf.length){const {bytesRead}=await f.read(buf,n,buf.length-n,null);if(!bytesRead)break;n+=bytesRead;}if(n===buf.length)throw Error();return verifyRunEvidence(strictJson(new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,n))),binding,key);}finally{await f.close();}}catch{return {status:'FAIL',reason:'EVIDENCE_INVALID'};}}
+// Explicit deletion of one expired, authenticated record in a trusted storage directory.
+export async function purgeExpiredRunEvidence(path,binding,key){try{const before=await lstat(path);if(!before.isFile()||before.nlink!==1||before.size>65536)return {status:'DENIED',reason:'UNSAFE_EVIDENCE_FILE'};const result=await loadRunEvidence(path,binding,key);if(result.status!=='INCOMPLETE'||result.reason!=='EVIDENCE_EXPIRED')return {status:'DENIED',reason:'RETENTION_NOT_VERIFIED'};const after=await lstat(path);if(!after.isFile()||after.nlink!==1||after.dev!==before.dev||after.ino!==before.ino||after.size!==before.size||after.mtimeMs!==before.mtimeMs||after.ctimeMs!==before.ctimeMs)return {status:'DENIED',reason:'EVIDENCE_CHANGED'};await unlink(path);return {status:'PASS',reason:'EXPIRED_EVIDENCE_REMOVED'};}catch{return {status:'INCOMPLETE',reason:'RETENTION_DELETE_UNCONFIRMED'};}}
