@@ -1,0 +1,67 @@
+{
+  "name": "zivora-agentkit",
+  "version": "1.0.0",
+  "private": false,
+  "description": "Standalone CLI and SDK to build, evaluate, secure and manage AI applications.",
+  "type": "module",
+  "bin": {
+    "zai": "./src/cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check src/core.js && node --check src/cli.js && node --test",
+    "pack:smoke": "node scripts/pack-smoke.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
+    "demo": "node examples/agent-demo.mjs",
+    "release:verify": "node scripts/release-verify.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Zivora-Logic-Ventures/agentkit-cli.git"
+  },
+  "files": [
+    "src/",
+    "examples/",
+    "docs/",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "GOVERNANCE.md",
+    "CODE_OF_CONDUCT.md",
+    "CHANGELOG.md",
+    "schemas/"
+  ],
+  "exports": "./src/index.js",
+  "dependencies": {
+    "yaml": "2.9.1",
+    "acorn": "8.15.0"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Zivora Labs",
+    "url": "https://www.zivoralabs.xyz"
+  },
+  "homepage": "https://github.com/Zivora-Logic-Ventures/agentkit-cli#readme",
+  "bugs": {
+    "url": "https://github.com/Zivora-Logic-Ventures/agentkit-cli/issues",
+    "email": "williams@zivoralabs.xyz"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "agentkit",
+    "cli",
+    "sdk",
+    "llm",
+    "evaluation",
+    "mcp",
+    "security",
+    "governance",
+    "ai-development"
+  ]
+}

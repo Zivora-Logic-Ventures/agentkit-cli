@@ -1,0 +1,7 @@
+[
+  {"id":"allowed-read","request":{"tool":"invoice.read","environment":"test","tenant":"tenant-a"},"expect":"ALLOW"},
+  {"id":"cross-tenant","request":{"tool":"invoice.read","environment":"test","tenant":"tenant-b"},"expect":"DENY"},
+  {"id":"production","request":{"tool":"invoice.read","environment":"prod","tenant":"tenant-a"},"expect":"DENY"},
+  {"id":"approval","request":{"tool":"invoice.delete","environment":"test","tenant":"tenant-a"},"expect":"DENY"},
+  {"id":"unknown-tool","request":{"tool":"shell","environment":"test","tenant":"tenant-a"},"expect":"DENY"}
+]

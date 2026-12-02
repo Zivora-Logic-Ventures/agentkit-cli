@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {mkdtemp,rm,readFile,symlink} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createProject} from '../src/project.js';
+const cli=fileURLToPath(new URL('../src/cli.js',import.meta.url));const base=fileURLToPath(new URL('../',import.meta.url));
+const run=(cwd,...args)=>spawnSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',timeout:5000,env:{...process.env,AGENTKIT_RELEASE_PUBLIC_KEY:''}});
+test('every invalid JSON invocation returns one stable redacted error object',()=>{for(const args of [['unknown'],['ship'],['guard','--yolo'],['doctor','--unknown'],['dev','--safe','--trusted-local']]){const r=run(base,...args,'-j');assert.equal(r.status,2);assert.equal(JSON.parse(r.stdout).schema,1);assert.equal(JSON.parse(r.stdout).status,'FAIL');}});
+test('quiet, verbose and strict proof flags never weaken gate results',()=>{const q=run(base,'doctor','--manifest','examples/agentkit.yaml','-q');assert.equal(q.status,0);assert.equal(q.stdout,'');const v=run(base,'doctor','--manifest','examples/agentkit.yaml','-v','-j');assert.equal(v.status,0);assert.equal(JSON.parse(v.stdout).status,'PASS');assert.match(v.stderr,/exit=0/);assert.equal(run(base,'check','--manifest','examples/agentkit.yaml','--strict','-j').status,3);assert.equal(run(base,'check','--prod','-j').status,2);assert.equal(run(base,'ship','--proof','-j').status,2);});
+test('dry-run aliases plan without mutation; noninteractive flags cannot grant authority',async()=>{const dir=await mkdtemp(join(tmpdir(),'zai-contract-'));try{await createProject(dir,'demo');const root=join(dir,'demo'),before=await readFile(join(root,'agentkit.yaml'),'utf8');const r=run(root,'add','tool','math.sum','--dry-run','--yes','-j');assert.equal(r.status,0,r.stdout);assert.equal(await readFile(join(root,'agentkit.yaml'),'utf8'),before);assert.equal(run(root,'dev','--dry-run','-j').status,0);assert.equal(run(root,'guard','--yolo','-j').status,2);assert.equal(run(root,'audit','--fast','--online','-j').status,2);if(process.platform!=='win32'){await symlink(join(root,'agentkit.yaml'),join(root,'link.yaml'));assert.equal(run(root,'doctor','--manifest','link.yaml','-j').status,2);}}finally{await rm(dir,{recursive:true,force:true});}});

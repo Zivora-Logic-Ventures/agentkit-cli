@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,readFile,writeFile,unlink} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {createProject,inspectProject,planRepair,applyRepair} from '../src/project.js';
+const fixture=async fn=>{const dir=await mkdtemp(join(tmpdir(),'zai-repair-'));try{await createProject(dir,'demo');await fn(join(dir,'demo'));}finally{await rm(dir,{recursive:true,force:true});}};
+test('repair restores only missing known managed bytes and preserves user code',()=>fixture(async root=>{const p=join(root,'agentkit.yaml'),original=await readFile(p,'utf8');await unlink(p);await writeFile(join(root,'agent.mjs'),'custom');const plan=await planRepair(root);assert.deepEqual(plan.restore,['agentkit.yaml']);assert.equal(plan.status,'PASS');assert.deepEqual(plan,await planRepair(root));assert.equal((await applyRepair(root,plan)).status,'PASS');assert.equal(await readFile(p,'utf8'),original);assert.equal(await readFile(join(root,'agent.mjs'),'utf8'),'custom');assert.equal((await inspectProject(root)).status,'PASS');}));
+test('repair rejects changed files and stale or tampered plans',()=>fixture(async root=>{const p=join(root,'package.json');await unlink(p);const plan=await planRepair(root);await assert.rejects(applyRepair(root,{...plan,restore:['agent.mjs']}));await writeFile(p,'user file');await assert.rejects(applyRepair(root,plan));assert.equal(await readFile(p,'utf8'),'user file');assert.equal((await planRepair(root)).status,'FAIL');}));
+test('repair refuses unknown managed bytes rather than regenerating a different version',()=>fixture(async root=>{await unlink(join(root,'package.json'));const plan=await planRepair(root,'1.0.1');assert.equal(plan.status,'INCOMPLETE');assert.deepEqual(plan.restore,[]);await assert.rejects(applyRepair(root,plan,'1.0.1'));}));
+test('fix CLI requires explicit plan before applying',()=>fixture(async root=>{await unlink(join(root,'.gitignore'));const cli=fileURLToPath(new URL('../src/cli.js',import.meta.url));const run=(...args)=>spawnSync(process.execPath,[cli,...args,'--project',root,'-j'],{encoding:'utf8'});assert.equal(run('fix').status,2);const p=run('fix','--plan');assert.equal(p.status,0,p.stdout);const file=join(root,'repair.json');await writeFile(file,p.stdout);assert.equal(run('fix','--plan-file',file).status,0);assert.equal((await inspectProject(root)).status,'PASS');}));

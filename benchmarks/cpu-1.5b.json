@@ -1,0 +1,286 @@
+{
+  "schema": 1,
+  "status": "PASS",
+  "inference": {
+    "status": "PASS",
+    "p50Ms": 647.8924599999991,
+    "p95Ms": 1132.0764809999998,
+    "maxMs": 1132.0764809999998,
+    "samples": [
+      {
+        "trial": 1,
+        "status": "PASS",
+        "ms": 1132.0764809999998,
+        "completionTokens": 14,
+        "completionTokensPerSecond": 12.36665564117483
+      },
+      {
+        "trial": 2,
+        "status": "PASS",
+        "ms": 681.9073980000003,
+        "completionTokens": 14,
+        "completionTokensPerSecond": 20.53064688997551
+      },
+      {
+        "trial": 3,
+        "status": "PASS",
+        "ms": 653.2226150000006,
+        "completionTokens": 14,
+        "completionTokensPerSecond": 21.432203476298792
+      },
+      {
+        "trial": 4,
+        "status": "PASS",
+        "ms": 609.274311000001,
+        "completionTokens": 14,
+        "completionTokensPerSecond": 22.9781557292672
+      },
+      {
+        "trial": 5,
+        "status": "PASS",
+        "ms": 649.2786550000001,
+        "completionTokens": 14,
+        "completionTokensPerSecond": 21.562390650282502
+      },
+      {
+        "trial": 6,
+        "status": "PASS",
+        "ms": 687.8380539999998,
+        "completionTokens": 14,
+        "completionTokensPerSecond": 20.353628181205575
+      },
+      {
+        "trial": 7,
+        "status": "PASS",
+        "ms": 642.8180649999995,
+        "completionTokens": 14,
+        "completionTokensPerSecond": 21.779101680970978
+      },
+      {
+        "trial": 8,
+        "status": "PASS",
+        "ms": 617.1305030000003,
+        "completionTokens": 14,
+        "completionTokensPerSecond": 22.68563931282456
+      },
+      {
+        "trial": 9,
+        "status": "PASS",
+        "ms": 647.8924599999991,
+        "completionTokens": 14,
+        "completionTokensPerSecond": 21.60852435294589
+      },
+      {
+        "trial": 10,
+        "status": "PASS",
+        "ms": 643.8558040000025,
+        "completionTokens": 14,
+        "completionTokensPerSecond": 21.743999064734602
+      }
+    ]
+  },
+  "application": {
+    "status": "PASS",
+    "p50Ms": 2215.3988769999996,
+    "p95Ms": 3990.999954,
+    "maxMs": 3990.999954,
+    "samples": [
+      {
+        "trial": 1,
+        "status": "PASS",
+        "ms": 3990.999954,
+        "tokens": 547,
+        "diagnostic": {
+          "agentStatus": "PASS",
+          "reason": "FINAL_TEXT",
+          "answerMatches": true,
+          "toolCount": 1,
+          "tools": [
+            {
+              "tool": "invoice.read",
+              "status": "PASS"
+            }
+          ]
+        }
+      },
+      {
+        "trial": 2,
+        "status": "PASS",
+        "ms": 2227.4389119999996,
+        "tokens": 547,
+        "diagnostic": {
+          "agentStatus": "PASS",
+          "reason": "FINAL_TEXT",
+          "answerMatches": true,
+          "toolCount": 1,
+          "tools": [
+            {
+              "tool": "invoice.read",
+              "status": "PASS"
+            }
+          ]
+        }
+      },
+      {
+        "trial": 3,
+        "status": "PASS",
+        "ms": 2215.3988769999996,
+        "tokens": 547,
+        "diagnostic": {
+          "agentStatus": "PASS",
+          "reason": "FINAL_TEXT",
+          "answerMatches": true,
+          "toolCount": 1,
+          "tools": [
+            {
+              "tool": "invoice.read",
+              "status": "PASS"
+            }
+          ]
+        }
+      },
+      {
+        "trial": 4,
+        "status": "PASS",
+        "ms": 2211.9857550000015,
+        "tokens": 547,
+        "diagnostic": {
+          "agentStatus": "PASS",
+          "reason": "FINAL_TEXT",
+          "answerMatches": true,
+          "toolCount": 1,
+          "tools": [
+            {
+              "tool": "invoice.read",
+              "status": "PASS"
+            }
+          ]
+        }
+      },
+      {
+        "trial": 5,
+        "status": "PASS",
+        "ms": 2514.0772930000003,
+        "tokens": 547,
+        "diagnostic": {
+          "agentStatus": "PASS",
+          "reason": "FINAL_TEXT",
+          "answerMatches": true,
+          "toolCount": 1,
+          "tools": [
+            {
+              "tool": "invoice.read",
+              "status": "PASS"
+            }
+          ]
+        }
+      },
+      {
+        "trial": 6,
+        "status": "PASS",
+        "ms": 2245.7140379999983,
+        "tokens": 547,
+        "diagnostic": {
+          "agentStatus": "PASS",
+          "reason": "FINAL_TEXT",
+          "answerMatches": true,
+          "toolCount": 1,
+          "tools": [
+            {
+              "tool": "invoice.read",
+              "status": "PASS"
+            }
+          ]
+        }
+      },
+      {
+        "trial": 7,
+        "status": "PASS",
+        "ms": 2204.1019190000006,
+        "tokens": 547,
+        "diagnostic": {
+          "agentStatus": "PASS",
+          "reason": "FINAL_TEXT",
+          "answerMatches": true,
+          "toolCount": 1,
+          "tools": [
+            {
+              "tool": "invoice.read",
+              "status": "PASS"
+            }
+          ]
+        }
+      },
+      {
+        "trial": 8,
+        "status": "PASS",
+        "ms": 2211.203475999999,
+        "tokens": 547,
+        "diagnostic": {
+          "agentStatus": "PASS",
+          "reason": "FINAL_TEXT",
+          "answerMatches": true,
+          "toolCount": 1,
+          "tools": [
+            {
+              "tool": "invoice.read",
+              "status": "PASS"
+            }
+          ]
+        }
+      },
+      {
+        "trial": 9,
+        "status": "PASS",
+        "ms": 2273.736495000001,
+        "tokens": 547,
+        "diagnostic": {
+          "agentStatus": "PASS",
+          "reason": "FINAL_TEXT",
+          "answerMatches": true,
+          "toolCount": 1,
+          "tools": [
+            {
+              "tool": "invoice.read",
+              "status": "PASS"
+            }
+          ]
+        }
+      },
+      {
+        "trial": 10,
+        "status": "PASS",
+        "ms": 2186.760813000001,
+        "tokens": 547,
+        "diagnostic": {
+          "agentStatus": "PASS",
+          "reason": "FINAL_TEXT",
+          "answerMatches": true,
+          "toolCount": 1,
+          "tools": [
+            {
+              "tool": "invoice.read",
+              "status": "PASS"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "measuredAt": "2026-12-01T18:31:17.464Z",
+  "sourceCommit": "b5bb1c60298832e93927fe763fe05ee766b368b1bf32cac92c5d65db128e53a2",
+  "artifactSha256": "71298389b7f8062eaad81b498d62a70a22ce22ffd0047f0d9d449c6671702247",
+  "engine": "llama.cpp b12606",
+  "model": "Qwen2.5-1.5B-Instruct Q4_K_M",
+  "modelSha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+  "engineArchiveSha256": "23ad17d2052e35a7c0a16a7d84a46b3f44c0f90d8ef438e27712c1c158321024",
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "arch": "x64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "logicalCpus": 2,
+    "memoryBytes": 8317902848
+  },
+  "method": "Ten sequential trials of each workload; nonstreaming latency includes HTTP and model generation; throughput uses completion tokens divided by end-to-end elapsed time."
+}

@@ -1,0 +1,344 @@
+name: Manual qualification
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Run full release acceptance and pack the candidate
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  issues: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: ['22', '24']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Fetch exact repository commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SHA" =~ ^[a-f0-9]{64}$ ]]; then format=sha256; elif [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]; then format=sha1; else exit 1; fi
+          git init --object-format="$format" .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git rev-parse --show-object-format)" == "$format" ]]
+          git config --local --unset-all credential.helper || true
+          git config --global --unset-all credential.https://github.com.helper || true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm run pack:smoke
+  postgres:
+    needs: live-inference
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: agentkit
+          POSTGRES_PASSWORD: agentkit-local-fixture
+          POSTGRES_DB: agentkit_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U agentkit -d agentkit_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Fetch exact source
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SHA" =~ ^[a-f0-9]{64}$ ]]; then format=sha256; elif [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]; then format=sha1; else exit 1; fi
+          git init --object-format="$format" .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Independent registry vulnerability check
+        run: npm audit --omit=dev --audit-level=high
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: cpu-tested-package
+          path: candidate
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: live-inference-evidence
+          path: cpu-evidence
+      - name: Install exact CPU-tested SDK into generated app and exercise real PostgreSQL
+        env:
+          AGENTKIT_DATABASE_URL: postgresql://agentkit:agentkit-local-fixture@127.0.0.1:5432/agentkit_test
+          AGENTKIT_MIGRATION_DATABASE_URL: postgresql://agentkit:agentkit-local-fixture@127.0.0.1:5432/agentkit_test
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          mkdir -p evidence
+          shopt -s nullglob
+          packages=("$PWD"/candidate/*.tgz)
+          [[ ${#packages[@]} -eq 1 ]]
+          expected=$(jq -er .artifactSha256 cpu-evidence/live-inference.json)
+          [[ "$(sha256sum "${packages[0]}" | cut -d ' ' -f 1)" == "$expected" ]]
+          node "$PWD/src/cli.js" --version
+          (cd "$work"; node "$GITHUB_WORKSPACE/src/cli.js" new demo --app -j)
+          npm install --prefix "$work/demo" --ignore-scripts --no-audit --no-fund "${packages[0]}"
+          cp scripts/postgres-qualification.mjs "$work/demo/"
+          (cd "$work/demo"; npm run db:migrate -- --local; node postgres-qualification.mjs) | tee evidence/postgres.txt
+          (cd "$work/demo"; npm audit --omit=dev --audit-level=high)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: postgres-evidence
+          path: evidence/
+          if-no-files-found: warn
+  live-inference:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fetch exact repository commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SHA" =~ ^[a-f0-9]{64}$ ]]; then format=sha256; elif [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]; then format=sha1; else exit 1; fi
+          git init --object-format="$format" .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git rev-parse --show-object-format)" == "$format" ]]
+          git config --local --unset-all credential.helper || true
+          git config --global --unset-all credential.https://github.com.helper || true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: bash scripts/cpu-model-ci.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: live-inference-evidence
+          path: evidence/live-inference.json
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cpu-tested-package
+          path: candidate/*.tgz
+          if-no-files-found: error
+          retention-days: 14
+  security-sbom:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fetch exact source
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SHA" =~ ^[a-f0-9]{64}$ ]]; then format=sha256; elif [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]; then format=sha1; else exit 1; fi
+          git init --object-format="$format" .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: mkdir -p evidence
+      - name: Full source tests and package smoke
+        run: |
+          set -o pipefail
+          npm run check 2>&1 | tee evidence/test.log
+          node --experimental-test-coverage --test 2>&1 | tee evidence/coverage.txt
+          npm run pack:smoke 2>&1 | tee evidence/pack.log
+      - name: Registry advisories and signatures
+        run: |
+          set -o pipefail
+          npm audit --omit=dev --audit-level=high --json | tee evidence/npm-audit.json
+          npm audit signatures | tee evidence/npm-signatures.txt
+      - name: Verify actual OSV response and declared dependency policy
+        run: |
+          node --input-type=module - <<'JS'
+          import {scanAdvisories,checkDependencyPolicy,resolveNpmLockfile} from './src/index.js';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const policy=checkDependencyPolicy(JSON.parse(readFileSync('package-lock.json','utf8')));
+          const known=await scanAdvisories([{name:'lodash',version:'4.17.20'}]);
+          const actual=await scanAdvisories([{name:'acorn',version:'8.15.0'},{name:'yaml',version:'2.9.1'}]);
+          writeFileSync('evidence/osv.json',JSON.stringify({policy,known,actual},null,2));
+          if(policy.status!=='PASS'||known.status!=='FAIL'||!known.complete||!known.findings.length||actual.status!=='PASS')process.exit(1);
+          const resolved=await resolveNpmLockfile({name:'agentkit-resolution-fixture',version:'1.0.0',dependencies:{acorn:'8.15.0',yaml:'2.9.1'}});
+          writeFileSync('evidence/registry-resolution.json',resolved);
+          JS
+      - name: Official CycloneDX and SPDX schema validation
+        run: |
+          set -euo pipefail
+          node src/cli.js sbom -j > evidence/cyclonedx.json
+          SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD) node src/cli.js sbom --format spdx -j > evidence/spdx.json
+          for schema in bom-1.6.schema.json spdx.schema.json jsf-0.82.schema.json; do
+            curl -fsSL --proto '=https' --proto-redir '=https' --max-time 60 "https://raw.githubusercontent.com/CycloneDX/specification/55343ba19dee1785acf1ce9191540d5fd7b590db/schema/$schema" -o "evidence/$schema"
+          done
+          curl -fsSL --proto '=https' --proto-redir '=https' --max-time 60 "https://raw.githubusercontent.com/spdx/spdx-spec/aadf3b0b8dbbabdb4d880b0fc714255fea436ff7/schemas/spdx-schema.json" -o evidence/spdx-schema.json
+          python3 -m venv /tmp/agentkit-schema-venv
+          /tmp/agentkit-schema-venv/bin/pip install --disable-pip-version-check jsonschema==4.26.0
+          /tmp/agentkit-schema-venv/bin/python scripts/verify-sbom-schema.py evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: security-sbom-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
+  codeql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Fetch exact source
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SHA" =~ ^[a-f0-9]{64}$ ]]; then format=sha256; elif [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]; then format=sha1; else exit 1; fi
+          git init --object-format="$format" .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          upload: never
+          output: codeql-results
+      - name: Check independent findings
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          files=list(pathlib.Path('codeql-results').glob('*.sarif'))
+          assert files, 'CodeQL results missing'
+          count=0
+          high=0
+          findings=[]
+          for file in files:
+              for run in json.loads(file.read_text()).get('runs',[]):
+                  rules={r['id']:r for r in run['tool']['driver'].get('rules',[])}
+                  for result in run.get('results',[]):
+                      count+=1
+                      rule=rules.get(result.get('ruleId'),{})
+                      score=float(rule.get('properties',{}).get('security-severity',0) or 0)
+                      findings.append({'ruleId':result.get('ruleId'),'level':result.get('level'),'score':score,'locations':result.get('locations',[])})
+                      if score>=7 or result.get('level')=='error':
+                          high+=1
+                          print('Blocking finding:',result.get('ruleId'),result.get('locations',[{}])[0].get('physicalLocation',{}))
+          print(json.dumps({'findings':count,'blocking':high}))
+          pathlib.Path('codeql-evidence.json').write_text(json.dumps({'findings':findings,'blocking':high},indent=2))
+          assert high==0
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: independent-codeql-evidence
+          path: |
+            codeql-evidence.json
+            codeql-results/*.sarif
+          if-no-files-found: warn
+          retention-days: 14
+  scale:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Fetch exact source
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SHA" =~ ^[a-f0-9]{64}$ ]]; then format=sha256; elif [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]; then format=sha1; else exit 1; fi
+          git init --object-format="$format" .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Full scale measurements and fault injection
+        run: |
+          mkdir -p evidence
+          node scripts/scale-qualification.mjs --full > evidence/scale.json
+          node -e 'const r=require("./evidence/scale.json");if(r.status!=="PASS"||r.mode!=="full"||r.sourceCommit!==process.env.GITHUB_SHA)process.exit(1); console.log(JSON.stringify({status:r.status,hardware:r.hardware,measurements:r.results.map(x=>({id:x.id,p95Ms:x.p95Ms,repetitions:x.repetitions}))},null,2))'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: scale-qualification-evidence
+          path: evidence/scale.json
+          if-no-files-found: warn
+          retention-days: 14
+  candidate:
+    if: inputs.release && github.ref == 'refs/heads/main'
+    needs: [test, live-inference, postgres, security-sbom, codeql, scale]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch exact repository commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_SHA" =~ ^[a-f0-9]{64}$ ]]; then format=sha256; elif [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]; then format=sha1; else exit 1; fi
+          git init --object-format="$format" .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git rev-parse --show-object-format)" == "$format" ]]
+          git config --local --unset-all credential.helper || true
+          git config --global --unset-all credential.https://github.com.helper || true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: cpu-tested-package
+          path: candidate
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: live-inference-evidence
+          path: evidence
+      - name: Verify acceptance ledger and exact CPU-tested artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUALIFICATION_MATRIX_RESULT: ${{ needs.test.result }}
+        run: |
+          set -euo pipefail
+          for n in $(seq 2 23); do gh api "repos/$GITHUB_REPOSITORY/issues/$n" --jq '{number,state,state_reason}'; done | jq -s . > evidence/issues.json
+          shopt -s nullglob
+          packages=(candidate/*.tgz)
+          [[ ${#packages[@]} -eq 1 ]]
+          npm run release:verify -- "${packages[0]}" evidence/live-inference.json evidence/issues.json
+          npm run pack:smoke -- "${packages[0]}"
+          cd candidate
+          sha256sum *.tgz > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qualified-npm-package
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,16 @@
+import { generateKeyPairSync } from 'node:crypto';
+import { createBroker } from '../src/broker.js';
+import { runAgent } from '../src/agent.js';
+import assert from 'node:assert/strict';
+const manifest={version:1,project:'invoice-agent',tools:[{id:'invoice.read',environments:['test'],tenants:['demo'],approval:'none'},{id:'invoice.delete',environments:['test'],tenants:['demo'],approval:'required'}]};
+const context={principal:'demo-operator',environment:'test',tenant:'demo'};
+const {publicKey}=generateKeyPairSync('ed25519');
+let deleted=0;
+const broker=createBroker({manifest,context,approvalKey:publicKey,tools:{'invoice.read':{schema:{id:'string'},handler:async({id})=>({id,amount:125,currency:'USD'})},'invoice.delete':{schema:{id:'string'},handler:async()=>{deleted++;}}}});
+const fixture=(...proposals)=>({complete:async()=>({status:'PASS',text:JSON.stringify(proposals.shift()),usage:{total_tokens:10}})});
+const messages=[{role:'user',content:'Check invoice inv-1'}];
+const read={type:'tool',tool:'invoice.read',args:{id:'inv-1'}};
+const allowed=await runAgent({broker,messages,provider:fixture(read,{type:'final',text:'Invoice inv-1: $125'})});
+const blocked=await runAgent({broker,messages,provider:fixture({type:'tool',tool:'invoice.delete',args:{id:'inv-1'}})});
+assert.equal(allowed.status,'PASS');assert.equal(blocked.status,'DENIED');assert.equal(deleted,0);
+console.log(JSON.stringify({scope:'offline-agent-demo',allowed,blocked,unauthorizedMutations:deleted},null,2));

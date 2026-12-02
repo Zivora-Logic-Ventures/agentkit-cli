@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { validateManifest, decide, releaseGate, runGuard, digest, REQUIRED_GATES, compilePolicy } from '../src/core.js';
+const manifest = () => ({version:1, project:'billing', tools:[{id:'invoice.read', environments:['test'], tenants:['tenant-a'], approval:'none'},{id:'invoice.delete', environments:['test'], tenants:['tenant-a'], approval:'required'}]});
+const request = () => ({tool:'invoice.read', environment:'test', tenant:'tenant-a'});
+test('explicitly scoped request is allowed',()=>assert.equal(decide(manifest(),request()).effect,'ALLOW'));
+test('undeclared tool denied',()=>assert.equal(decide(manifest(),{...request(),tool:'shell'}).effect,'DENY'));
+test('cross tenant denied',()=>assert.equal(decide(manifest(),{...request(),tenant:'tenant-b'}).effect,'DENY'));
+test('production scope denied',()=>assert.equal(decide(manifest(),{...request(),environment:'prod'}).effect,'DENY'));
+test('approval cannot be self asserted or bypassed with yolo',()=>assert.equal(decide(manifest(),{...request(),tool:'invoice.delete',approved:true,yolo:true}).effect,'DENY'));
+test('declared approval required denies until trusted approval mechanism exists',()=>assert.equal(decide(manifest(),{...request(),tool:'invoice.delete'}).reason,'APPROVAL_REQUIRED'));
+test('invalid policy denies',()=>assert.equal(decide({...manifest(),version:2},request()).reason,'INVALID_POLICY'));
+test('duplicate rules rejected',()=>assert.throws(()=>validateManifest({...manifest(),tools:[...manifest().tools,manifest().tools[0]]})));
+test('wildcards rejected',()=>assert.throws(()=>validateManifest({...manifest(),tools:[{...manifest().tools[0],tenants:['*']}]})));
+test('unknown fields rejected',()=>assert.throws(()=>validateManifest({...manifest(),yolo:true})));
+test('missing tenant fails closed',()=>assert.equal(decide(manifest(),{tool:'invoice.read',environment:'test'}).effect,'DENY'));
+test('canonical digest independent of object key order',()=>assert.equal(digest({a:1,b:2}),digest({b:2,a:1})));
+test('array order retained',()=>assert.notEqual(digest([1,2]),digest([2,1])));
+test('decision id deterministic and context-bound',()=>{assert.equal(decide(manifest(),request()).id,decide(manifest(),request()).id);assert.notEqual(decide(manifest(),request()).id,decide(manifest(),{...request(),tenant:'tenant-b'}).id)});
+test('gate fails closed on no evidence',()=>assert.equal(releaseGate({}).status,'INCOMPLETE'));
+test('required failure wins over incomplete',()=>assert.equal(releaseGate({policy:'FAIL'}).status,'FAIL'));
+test('all configured required results must pass',()=>assert.equal(releaseGate(Object.fromEntries(REQUIRED_GATES.map(k=>[k,'PASS']))).status,'PASS'));
+test('not run and unexpected evidence never pass',()=>{assert.equal(releaseGate({policy:'NOT RUN'}).status,'INCOMPLETE');assert.equal(releaseGate({policy:true}).status,'INCOMPLETE')});
+test('guard detects incorrect expected decisions',()=>assert.equal(runGuard(manifest(),[{id:'bad',request:request(),expect:'DENY'}]).status,'FAIL'));
+test('empty suite is incomplete',()=>assert.equal(runGuard(manifest(),[]).status,'INCOMPLETE'));
+test('guard produces no raw arguments or secrets in results',()=>{const r=runGuard(manifest(),[{id:'x',request:{...request(),secret:'example-secret'},expect:'DENY'}]);assert.equal(r.status,'PASS');assert.ok(!JSON.stringify(r).includes('example-secret'))});
+test('guard rejects duplicate case IDs',()=>assert.throws(()=>runGuard(manifest(),[{id:'x',request:request(),expect:'ALLOW'},{id:'x',request:request(),expect:'ALLOW'}])));
+
+test('compiled policy snapshots authority and remains deterministic after source mutation',()=>{
+  const source=manifest(); const policy=compilePolicy(source);
+  const first=policy.decide(request());
+  source.tools[0].tenants.push('tenant-b');
+  assert.equal(policy.decide({...request(),tenant:'tenant-b'}).effect,'DENY');
+  assert.deepEqual(policy.decide(request()),first);
+  assert.deepEqual(first,decide(manifest(),request()));
+});
+test('compiled policy does not expose its authority index',()=>{
+  const policy=compilePolicy(manifest());
+  assert.deepEqual(Object.keys(policy).sort(),['decide','hash']);
+  assert.ok(Object.isFrozen(policy));
+});

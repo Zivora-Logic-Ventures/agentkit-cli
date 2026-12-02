@@ -1,0 +1,23 @@
+import {createPrivateKey,createPublicKey,sign,verify} from 'node:crypto';
+import {digest,validateManifest} from './core.js';
+import {createBroker} from './broker.js';
+import {createGovernedBroker} from './governance.js';
+import {builtinNames,createBuiltinRegistry} from './capabilities.js';
+const exact=(x,keys)=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
+const id=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(x);
+const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+function key(k,priv){const v=k?.type===(priv?'private':'public')?k:priv?createPrivateKey(k):createPublicKey(k);if(v.asymmetricKeyType!=='ed25519')throw Error('Invalid policy key');return v;}
+const msg=(kind,payload)=>Buffer.from(digest({kind,payload}),'hex');
+function seal(kind,payload,k,validate){const p=structuredClone(payload);validate(p);return {payload:p,signature:sign(null,msg(kind,p),key(k,true)).toString('base64')};}
+function open(kind,envelope,k,revision,validate){if(!int(revision,1,Number.MAX_SAFE_INTEGER)||!exact(envelope,['payload','signature'])||typeof envelope.signature!=='string'||!/^[A-Za-z0-9+/]{86}==$/.test(envelope.signature))throw Error('Invalid signed pack');const p=structuredClone(envelope.payload);validate(p);if(p.revision!==revision||!verify(null,msg(kind,p),key(k,false),Buffer.from(envelope.signature,'base64')))throw Error('Invalid signed pack');return p;}
+function policy(p){if(!exact(p,['schema','revision','manifest','argumentPolicy','budgets'])||p.schema!==1||!int(p.revision,1,Number.MAX_SAFE_INTEGER)||!exact(p.budgets,['maxCalls','maxConcurrent','timeoutMs'])||!int(p.budgets.maxCalls,1,10000)||!int(p.budgets.maxConcurrent,1,32)||!int(p.budgets.timeoutMs,1,60000))throw Error('Invalid project policy');validateManifest(p.manifest);if(!exact(p.argumentPolicy,['version','project','rules'])||p.argumentPolicy.version!==1||p.argumentPolicy.project!==p.manifest.project||!Array.isArray(p.argumentPolicy.rules)||p.argumentPolicy.rules.length>1000)throw Error('Invalid resource policy');digest(p);}
+export const signProjectPolicy=(p,k)=>seal('agentkit-project-policy-v1',p,k,policy);
+export const verifyProjectPolicy=(p,k,revision)=>open('agentkit-project-policy-v1',p,k,revision,policy);
+// The context and registered handlers are supplied by the authenticated trusted host.
+export function createSignedProjectBroker({envelope,policyKey,revision,context,approvalKey,tools,nonceStore,approvalQuorum,authorizedUntil}){const p=verifyProjectPolicy(envelope,policyKey,revision);if(p.manifest.tools.some(t=>t.approval==='required')&&typeof nonceStore?.consume!=='function')throw Error('Persistent approval store required');return createBroker({manifest:p.manifest,context,approvalKey,tools,nonceStore,approvalQuorum,authorizedUntil,argumentPolicy:p.argumentPolicy,authorityBinding:digest(p),...p.budgets});}
+function plugin(p){if(!exact(p,['schema','id','project','revision','tools'])||p.schema!==1||!id(p.id)||!id(p.project)||!int(p.revision,1,Number.MAX_SAFE_INTEGER)||!Array.isArray(p.tools)||!p.tools.length||p.tools.length>builtinNames.length||new Set(p.tools).size!==p.tools.length||!p.tools.every(t=>builtinNames.includes(t)))throw Error('Invalid declarative plugin');}
+export const signPluginPack=(p,k)=>seal('agentkit-plugin-v1',p,k,plugin);
+// Declarative packs select reviewed built-ins only. No executable code or arbitrary module paths.
+export function loadPluginPack({envelope,publicKey,revision,manifest}){const p=open('agentkit-plugin-v1',envelope,publicKey,revision,plugin);validateManifest(manifest);if(p.project!==manifest.project||p.tools.some(t=>!manifest.tools.some(r=>r.id===t)))throw Error('Plugin scope denied');return createBuiltinRegistry({...manifest,tools:manifest.tools.filter(t=>p.tools.includes(t.id))});}
+// Both policy layers must be signed; emergency mode restricts rather than expands roles.
+export function createSignedGovernedBroker({envelope,policyKey,revision,organizationPolicy,organizationPolicyKey,expectedPolicyRevision,identity,identityKey,approvalKey,tools,nonceStore,approvalQuorum,emergency=false}){const p=verifyProjectPolicy(envelope,policyKey,revision);if(!organizationPolicyKey||!int(expectedPolicyRevision,1,Number.MAX_SAFE_INTEGER))throw Error('Signed organization policy required');return createGovernedBroker({manifest:p.manifest,organizationPolicy,organizationPolicyKey,expectedPolicyRevision,identity,identityKey,approvalKey,tools,nonceStore,approvalQuorum,argumentPolicy:p.argumentPolicy,projectBinding:digest(p),emergency,...p.budgets});}

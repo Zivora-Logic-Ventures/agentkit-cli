@@ -1,0 +1,1 @@
+{"version":1,"project":"billing-agent","tools":[{"id":"invoice.read","environments":["test"],"tenants":["tenant-a"],"approval":"none"},{"id":"invoice.delete","environments":["test"],"tenants":["tenant-a"],"approval":"required"}]}

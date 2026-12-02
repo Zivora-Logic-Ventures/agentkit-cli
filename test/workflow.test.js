@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {generateKeyPairSync,createHash} from 'node:crypto';
+import {createProject} from '../src/project.js';
+import {digest,REQUIRED_GATES} from '../src/core.js';
+import {signEvidence} from '../src/broker.js';
+const cli=fileURLToPath(new URL('../src/cli.js',import.meta.url));
+const fixture=async fn=>{const dir=await mkdtemp(join(tmpdir(),'zai-workflow-'));try{await createProject(dir,'demo');await fn(join(dir,'demo'));}finally{await rm(dir,{recursive:true,force:true});}};
+const run=(root,args,env={})=>spawnSync(process.execPath,[cli,...args,'-j'],{cwd:root,encoding:'utf8',timeout:5000,env:{...process.env,AGENTKIT_RELEASE_PUBLIC_KEY:'',...env}});
+test('evaluation CLI runs an explicit trusted driver against repeated cases',()=>fixture(async root=>{await writeFile(join(root,'driver.mjs'),"export default async c=>({status:'PASS',text:'ok',trace:[],usage:{total_tokens:3}});\n");await writeFile(join(root,'cases.json'),JSON.stringify([{id:'case1',messages:[{role:'user',content:'hi'}],expect:{status:'PASS',text:'ok',tools:[]}}]));const args=['eval','--cases','cases.json','--driver','driver.mjs','--model','fixture','--trials','3'];assert.equal(run(root,args).status,2);const r=run(root,[...args,'--trusted-local']);assert.equal(r.status,0,r.stderr);const data=JSON.parse(r.stdout);assert.equal(data.passed,3);assert.equal(data.tokens,9);assert.equal(data.identity.model,'fixture');}));
+test('ship verifies independent evidence for exact artifact and policy; tampering blocks',()=>fixture(async root=>{const artifact='qualified binary';await writeFile(join(root,'candidate.tgz'),artifact);const manifest=JSON.parse(await readFile(join(root,'agentkit.yaml'),'utf8'));const binding={project:'demo',manifestHash:digest(manifest),artifactSha256:createHash('sha256').update(artifact).digest('hex')};const {publicKey,privateKey}=generateKeyPairSync('ed25519');const proof=signEvidence(binding,Object.fromEntries(REQUIRED_GATES.map(k=>[k,'PASS'])),privateKey);await writeFile(join(root,'proof.json'),JSON.stringify(proof));const env={AGENTKIT_RELEASE_PUBLIC_KEY:publicKey.export({type:'spki',format:'pem'})};const args=['ship','--artifact','candidate.tgz','--evidence','proof.json'];assert.equal(run(root,args).status,3);const success=run(root,args,env);assert.equal(success.status,0,success.stdout);assert.equal(JSON.parse(success.stdout).scope,'artifact-evidence-verification');await writeFile(join(root,'candidate.tgz'),'changed');assert.equal(run(root,args,env).status,3);}));
+test('trusted local dev executes local entrypoint without inheriting arbitrary secrets',()=>fixture(async root=>{await writeFile(join(root,'agent.mjs'),"console.log(JSON.stringify({status:process.env.FIXTURE_PRIVATE?'FAIL':'PASS'}));\n");assert.equal(run(root,['dev']).status,2);const r=run(root,['dev','--trusted-local'],{FIXTURE_PRIVATE:'secret'});assert.equal(r.status,0,r.stdout);assert.equal(JSON.parse(r.stdout).scope,'trusted-local-process');assert.ok(!r.stdout.includes('secret'));}));
+test('trusted dev does not return arbitrary subprocess stderr or stdout',()=>fixture(async root=>{await writeFile(join(root,'agent.mjs'),"console.error('super-secret');console.log('super-secret');process.exit(1);\n");const r=run(root,['dev','--trusted-local']);assert.equal(r.status,3);assert.ok(!r.stdout.includes('super-secret'));assert.ok(!r.stderr.includes('super-secret'));}));

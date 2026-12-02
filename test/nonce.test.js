@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,mkdir,symlink} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {generateKeyPairSync} from 'node:crypto';
+import {openNonceStore} from '../src/nonce.js';
+import {createBroker,signApproval} from '../src/broker.js';
+import {digest} from '../src/core.js';
+const fixture=async fn=>{const dir=await mkdtemp(join(tmpdir(),'zai-nonce-'));try{await fn(dir);}finally{await rm(dir,{recursive:true,force:true});}};
+const claim={project:'demo',issuer:'a'.repeat(64),nonce:'once'};
+test('persistent nonce store consumes once across instances and concurrent calls',()=>fixture(async dir=>{const a=await openNonceStore(dir),b=await openNonceStore(dir);const result=await Promise.all([a.consume(claim),b.consume(claim)]);assert.deepEqual(result.sort(),[false,true]);const c=await openNonceStore(dir);assert.equal(await c.consume(claim),false);assert.equal(await c.consume({...claim,project:'other'}),true);}));
+test('nonce store rejects malformed input without touching paths',()=>fixture(async dir=>{const store=await openNonceStore(dir);await assert.rejects(store.consume({...claim,nonce:'../escape'}));}));
+test('nonce store rejects a symlink root', {skip:process.platform==='win32'},()=>fixture(async dir=>{const target=join(dir,'target');await mkdir(target);const link=join(dir,'link');await symlink(target,link);await assert.rejects(openNonceStore(link));}));
+test('approval remains consumed after broker restart',()=>fixture(async dir=>{const {privateKey,publicKey}=generateKeyPairSync('ed25519');const manifest={version:1,project:'demo',tools:[{id:'write',environments:['test'],tenants:['a'],approval:'required'}]},context={principal:'person',environment:'test',tenant:'a'},req={tool:'write',args:{}};let calls=0;const make=async()=>createBroker({manifest,context,approvalKey:publicKey,nonceStore:await openNonceStore(dir),tools:{write:{schema:{},handler:async()=>{calls++;}}}});const a=await make();const approval=signApproval({project:'demo',policyHash:a.policyHash,contextHash:digest(context),requestHash:digest(req),nonce:'once',expires:Date.now()+30000},privateKey);assert.equal((await a.invoke(req,approval)).status,'PASS');const b=await make();assert.equal((await b.invoke(req,approval)).status,'DENIED');assert.equal(calls,1);}));
+test('nonce storage errors prevent handler execution',async()=>{const {privateKey,publicKey}=generateKeyPairSync('ed25519');const manifest={version:1,project:'demo',tools:[{id:'write',environments:['test'],tenants:['a'],approval:'required'}]},context={principal:'person',environment:'test',tenant:'a'},req={tool:'write',args:{}};let calls=0;const broker=createBroker({manifest,context,approvalKey:publicKey,nonceStore:{consume:async()=>{throw Error('disk');}},tools:{write:{schema:{},handler:async()=>{calls++;}}}});const approval=signApproval({project:'demo',policyHash:broker.policyHash,contextHash:digest(context),requestHash:digest(req),nonce:'once',expires:Date.now()+30000},privateKey);assert.equal((await broker.invoke(req,approval)).status,'INCOMPLETE');assert.equal(calls,0);});

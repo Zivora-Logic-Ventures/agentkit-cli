@@ -14,3 +14,5 @@ Keep changes small enough to review. Add tests for new behaviour and regressions
 Test policy changes with both allowed and denied operations. Keep credentials and private data out of fixtures and logs. Record benchmark inputs, hardware and raw measurements in the [benchmark guide](BENCHMARKS.md).
 
 The Linux sandbox tests require user namespaces and util-linux. Report unsupported or skipped tests separately from passing tests.
+
+The consolidated qualification also records Node's test coverage report, seeded malformed-input tests, independent CodeQL analysis and the extended scale/fault-injection workload.

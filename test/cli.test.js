@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const cwd=fileURLToPath(new URL('../',import.meta.url));
+const cli=(...args)=>spawnSync(process.execPath,['src/cli.js',...args],{cwd,encoding:'utf8',timeout:5000});
+test('doctor validates example manifest with stable JSON',()=>{const r=cli('doctor','--manifest','examples/agentkit.yaml','-j');assert.equal(r.status,0);assert.equal(JSON.parse(r.stdout).scope,'manifest-validation-only')});
+test('guard checks actual fixture outcomes',()=>{const r=cli('guard','--manifest','examples/agentkit.yaml','--cases','examples/guard.json','-j');assert.equal(r.status,0);assert.equal(JSON.parse(r.stdout).results.length,5)});
+test('check blocks without required evidence',()=>{const r=cli('check','--manifest','examples/agentkit.yaml','-j');assert.equal(r.status,3);assert.equal(JSON.parse(r.stdout).status,'INCOMPLETE')});
+test('unknown command or flag rejected',()=>{assert.equal(cli('ship').status,2);assert.equal(cli('guard','--yolo').status,2)});
+test('missing file does not leak path in diagnostics',()=>{const r=cli('doctor','--manifest','example-secret-path','-j');assert.equal(r.status,2);assert.ok(!r.stdout.includes('example-secret-path'));assert.ok(!r.stderr.includes('example-secret-path'))});
+test('graph command calculates deterministic dependency order',()=>{const r=cli('graph','--graph','examples/capabilities.json','-j');assert.equal(r.status,0);assert.deepEqual(JSON.parse(r.stdout).order,['db','api','queue','worker']);});
+test('status never claims release readiness without evidence',()=>{const r=cli('status','--manifest','examples/agentkit.yaml','-j');assert.equal(r.status,3);assert.equal(JSON.parse(r.stdout).status,'INCOMPLETE');});
+test('provider run requires explicit configuration and rejects inline credentials',()=>{const r=cli('run','--messages','examples/guard.json','-j');assert.equal(r.status,2);const x=cli('run','--provider','test/fixtures/invalid-provider.json','--messages','examples/guard.json','-j');assert.equal(x.status,2);});
+test('native plan rejects missing project metadata and retired adapter flag',()=>{assert.equal(cli('plan','-j').status,2);assert.equal(cli('audit','--adapter','examples/guard.json','-j').status,2);});

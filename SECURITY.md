@@ -9,3 +9,5 @@ Do not publish an exploit or sensitive details before maintainers have had an op
 For general usage questions and non-security bugs, use [GitHub Issues](https://github.com/Zivora-Logic-Ventures/agentkit-cli/issues).
 
 Security updates are announced through [GitHub Releases](https://github.com/Zivora-Logic-Ventures/agentkit-cli/releases). Check the release notes for affected versions and upgrade instructions.
+
+See the [trust boundaries and security scope](docs/ARCHITECTURE.md) before registering tools, connecting credentials or running untrusted code.

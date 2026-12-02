@@ -1,0 +1,75 @@
+name: Publish qualified npm release
+on:
+  workflow_dispatch:
+    inputs:
+      qualification_run_id:
+        description: Successful manual release qualification run ID for this exact main SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    environment: npm-release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require public source for npm provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY" --jq '.visibility' | grep -Fx public
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      - name: Verify qualification and retrieve exact artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.qualification_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" | jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '.conclusion == "success" and .event == "workflow_dispatch" and .head_branch == "main" and .head_sha == $sha and .head_repository.full_name == $repo and .path == ".github/workflows/qualify.yml"'
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name qualified-npm-package --dir candidate
+          cd candidate
+          sha256sum --check SHA256SUMS
+          shopt -s nullglob
+          packages=(*.tgz)
+          [[ ${#packages[@]} -eq 1 ]]
+          tar -xOf "${packages[0]}" package/package.json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const p=JSON.parse(s);if(p.private!==false||p.version!=="1.0.0"||p.name!=="zivora-agentkit"||!p.license||p.license==="UNLICENSED")process.exit(1)})'
+      - name: Publish exact qualified tarball with signed provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.AGENTKIT_TOKEN }}
+        run: |
+          set -euo pipefail
+          node -e 'const v=process.version.slice(1).split(".").map(Number);if(v[0]<24)process.exit(1)'
+          npm --version
+          test -n "$NODE_AUTH_TOKEN" || { echo 'AGENTKIT_TOKEN is required'; exit 1; }
+          npm publish candidate/*.tgz --access public --ignore-scripts --provenance
+      - name: Verify published registry artifact and clean install
+        env:
+          NODE_AUTH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(candidate/*.tgz)
+          [[ ${#packages[@]} -eq 1 ]]
+          expected=$(node --input-type=module -e 'import {createHash} from "node:crypto"; import {readFileSync} from "node:fs"; console.log("sha512-"+createHash("sha512").update(readFileSync(process.argv[1])).digest("base64"));' "${packages[0]}")
+          actual=''
+          for attempt in $(seq 1 8); do
+            actual=$(npm view zivora-agentkit@1.0.0 dist.integrity --registry=https://registry.npmjs.org --fetch-retries=0 2>/dev/null || true)
+            [[ "$actual" == "$expected" ]] && break
+            sleep 5
+          done
+          [[ "$actual" == "$expected" ]]
+          npm view zivora-agentkit@1.0.0 dist.attestations --json --registry=https://registry.npmjs.org | jq -e '.provenance.predicateType == "https://slsa.dev/provenance/v1" or .provenance.predicateType == "https://slsa.dev/provenance/v0.2"'
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          npm install --prefix "$work" --cache "$work/cache" --registry=https://registry.npmjs.org --ignore-scripts --no-audit --no-fund zivora-agentkit@1.0.0
+          (cd "$work"; npm audit signatures --registry=https://registry.npmjs.org)
+          [[ "$(node "$work/node_modules/zivora-agentkit/src/cli.js" --version)" == '1.0.0' ]]
+          (cd "$work"; node --input-type=module -e 'import {createBroker,runAgent,createChatProvider} from "zivora-agentkit"; if([createBroker,runAgent,createChatProvider].some(v=>typeof v!=="function"))process.exit(1)')

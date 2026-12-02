@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {strictJson} from '../src/json.js';
+import {parseManifest} from '../src/manifest.js';
+import {createBroker} from '../src/broker.js';
+import {generateKeyPairSync} from 'node:crypto';
+const nextSeed=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed;};
+test('seeded malformed and ambiguous manifests fail closed before execution',()=>{const next=nextSeed(20261202);for(let i=0;i<1000;i++){const id='p'+next();const manifest={version:1,project:id,tools:[]};const json=JSON.stringify(manifest);assert.deepEqual(parseManifest(json),manifest);for(const raw of [json.slice(0,-1),json.replace('"version":1','"version":1,"version":2'),json.replace('"tools":[]','"tools":null'),json.replace('"project":','"__proto__":')])assert.throws(()=>parseManifest(raw));}for(let i=0;i<1000;i++){const raw=JSON.stringify({a:next(),b:[next(),true,null]});assert.deepEqual(strictJson(raw),JSON.parse(raw));assert.throws(()=>strictJson(raw+' trailing'));}});
+test('seeded invalid requests and signatures never reach a protected or undeclared tool',async()=>{const {publicKey}=generateKeyPairSync('ed25519');let calls=0;const manifest={version:1,project:'demo',tools:[{id:'read',environments:['test'],tenants:['a'],approval:'required'}]};const broker=createBroker({manifest,context:{tenant:'a',environment:'test',principal:'alice'},approvalKey:publicKey,tools:{read:{schema:{id:'string'},handler:async()=>{calls++;return {ok:true};}}}});const next=nextSeed(92821);for(let i=0;i<1000;i++){const n=next();const request=i%3===0?{tool:'read',args:{id:'id'+n}}:i%3===1?{tool:'read',args:{id:n,tenant:'b'}}:{tool:'unknown'+n,args:{}};const proof={payload:{nonce:'n'+n},signature:Buffer.alloc(64,n%256).toString('base64')};assert.equal((await broker.invoke(request,proof)).status,'DENIED');}assert.equal(calls,0);});
