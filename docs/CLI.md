@@ -83,3 +83,7 @@ Use `zai up --project . --target VERSION --resolve-lockfile --plan -j > plan.jso
 ## Local service groups
 
 For a generated PostgreSQL application, `zai dev --trusted-local --services` starts the API and worker after explicit local migration. Set `AGENTKIT_DATABASE_URL` to a numeric loopback PostgreSQL URL naming `agentkit_local` or `agentkit_test`, with no URL query or fragment. Model configuration is required. Both trusted Node children must report readiness; Ctrl+C stops the group. POSIX cleanup terminates the child process groups; Windows cleanup terminates the direct Node children. This is trusted local development, not sandboxed production orchestration.
+
+## Independent deployment confirmation
+
+Use `zai ship --prod --artifact PATH --evidence PATH --deployment-config PATH`. The JSON deployment configuration contains `endpoint` (HTTPS) and optional `timeoutMs`. Configure `AGENTKIT_DEPLOYMENT_PUBLIC_KEY` with the independent observer's Ed25519 public key, distinct from `AGENTKIT_RELEASE_PUBLIC_KEY`. After artifact verification, the observer must measure the actual running artifact and readiness, then return a signed receipt over its measured binding, the fresh challenge nonce, timestamp and READY status. Unreachable, stale, mismatched or untrusted receipts cannot pass. `--proof` verifies predeployment artifact evidence without contacting a deployed service.

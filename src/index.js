@@ -32,3 +32,4 @@ export { validateCycloneDx, exportSpdx, validateSpdx } from './sbom-formats.js';
 export { resolveNpmLockfile, planResolvedUpgrade, unwrapResolvedUpgrade } from './resolve-lock.js';
 
 export { runLocalServices, runLocalApplication, validateLocalDatabase } from './services.js';
+export { confirmDeployment, signDeploymentReceipt } from './deployment.js';

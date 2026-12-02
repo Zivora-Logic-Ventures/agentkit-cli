@@ -44,7 +44,7 @@ Usage: zai <command> [options] [--json]
   dev --trusted-local --services [--project PATH]  Run local API and worker
   dev --sandbox [--project PATH]  Run offline in Linux namespaces
   eval --trusted-local --driver PATH --cases PATH --model NAME [--trials N] [--dataset-config PATH]
-  ship --artifact PATH --evidence PATH  Verify signed release evidence
+  ship --artifact PATH --evidence PATH [--deployment-config PATH]  Verify release and optional deployment evidence
   run     Text-only inference using --provider PATH --messages PATH
           API key from AGENTKIT_MODEL_API_KEY; explicitly configured endpoint only
   --manifest PATH  Default: agentkit.yaml
@@ -56,7 +56,8 @@ Usage: zai <command> [options] [--json]
   --safe           Isolated offline dev; no trusted-local fallback
   --fast | --full  Local audit | online and history audit
   --strict         Require a passing gate (default)
-  --prod | --proof Require signed release evidence
+  --prod           Require signed release and independent deployment confirmation
+  --proof          Require signed release evidence
   -y, --yes, --yolo  Noninteractive lifecycle operations only; no policy bypass
   --version        Show installed version
 Exit codes: 0 success, 1 failed gate, 2 invalid input, 3 incomplete, 4 authorization denied, 5 internal error.
@@ -74,6 +75,7 @@ async function readJson(path,parse=strictJson) {
     return parse(new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,offset)));
   } finally { await f.close(); }
 }
+async function readDeployment(path){const d=await readJson(path);if(!d||Object.getPrototypeOf(d)!==Object.prototype||Object.keys(d).some(k=>!['endpoint','timeoutMs'].includes(k))||typeof d.endpoint!=='string')throw Error('Invalid deployment configuration');return {...d,publicKey:process.env.AGENTKIT_DEPLOYMENT_PUBLIC_KEY};}
 let emitted=false,quiet=false,verbose=false;
 const jsonRequested=process.argv.slice(2).some(a=>a==='--json'||a==='-j');
 function emit(result,json) { emitted=true;if(!quiet||json||['FAIL','INCOMPLETE','DENIED'].includes(result.status))console.log(JSON.stringify(result.schema===undefined?{schema:1,...result}:result,null,json?0:2)); }
@@ -84,11 +86,11 @@ function normalizeFlags(v,cmd){
   if(v.safe){if(cmd!=='dev'||v['trusted-local']||v.plan)throw Error('Invalid safe mode');v.sandbox=true;delete v.safe;}
   if(v.fast||v.full){if(cmd!=='audit'||(v.fast&&(v.full||v.online||v.deep)))throw Error('Invalid audit mode');if(v.full){v.online=true;v.deep=true;}delete v.fast;delete v.full;}
   if(v.strict){if(!['check','audit','ship','status','guard','eval'].includes(cmd))throw Error('Invalid strict mode');delete v.strict;}
-  if(v.prod||v.proof){if(!['check','ship','status'].includes(cmd)||!v.artifact||!v.evidence)throw Error('Signed artifact evidence required');delete v.prod;delete v.proof;}
+  if(v.prod||v.proof){if(!['check','ship','status'].includes(cmd)||!v.artifact||!v.evidence)throw Error('Signed artifact evidence required');if(v.prod&&!v['deployment-config'])throw Error('Independent deployment confirmation required');delete v.prod;delete v.proof;}
 }
 async function main() {
   let parsed;
-  try { parsed=parseArgs({allowPositionals:true,options:{'resolve-lockfile':{type:'boolean'},yes:{type:'boolean',short:'y'},yolo:{type:'boolean'},'dry-run':{type:'boolean'},safe:{type:'boolean'},fast:{type:'boolean'},full:{type:'boolean'},strict:{type:'boolean'},prod:{type:'boolean'},proof:{type:'boolean'},quiet:{type:'boolean',short:'q'},verbose:{type:'boolean',short:'v'},redteam:{type:'boolean'},count:{type:'string'},app:{type:'boolean'},manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},lockfile:{type:'string'},'trace-file':{type:'string'},binding:{type:'string'},'trusted-local':{type:'boolean'},sandbox:{type:'boolean'},services:{type:'boolean'},online:{type:'boolean'},deep:{type:'boolean'},format:{type:'string'},finalize:{type:'boolean'},'recover-lock':{type:'boolean'},driver:{type:'string'},model:{type:'string'},trials:{type:'string'},'dataset-config':{type:'string'},artifact:{type:'string'},evidence:{type:'string'},cases:{type:'string'},graph:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
+  try { parsed=parseArgs({allowPositionals:true,options:{'resolve-lockfile':{type:'boolean'},yes:{type:'boolean',short:'y'},yolo:{type:'boolean'},'dry-run':{type:'boolean'},safe:{type:'boolean'},fast:{type:'boolean'},full:{type:'boolean'},strict:{type:'boolean'},prod:{type:'boolean'},proof:{type:'boolean'},quiet:{type:'boolean',short:'q'},verbose:{type:'boolean',short:'v'},redteam:{type:'boolean'},count:{type:'string'},app:{type:'boolean'},manifest:{type:'string'},project:{type:'string'},target:{type:'string'},'plan-file':{type:'string'},lockfile:{type:'string'},'trace-file':{type:'string'},binding:{type:'string'},'trusted-local':{type:'boolean'},sandbox:{type:'boolean'},services:{type:'boolean'},online:{type:'boolean'},deep:{type:'boolean'},format:{type:'string'},finalize:{type:'boolean'},'recover-lock':{type:'boolean'},driver:{type:'string'},model:{type:'string'},trials:{type:'string'},'dataset-config':{type:'string'},artifact:{type:'string'},'deployment-config':{type:'string'},evidence:{type:'string'},cases:{type:'string'},graph:{type:'string'},provider:{type:'string'},messages:{type:'string'},plan:{type:'boolean'},json:{type:'boolean',short:'j'},help:{type:'boolean',short:'h'},version:{type:'boolean'}}}); } catch { console.error('INVALID_ARGUMENT: use zai --help'); return 2; }
   const {values:v,positionals:p}=parsed;
   if(v.help||!process.argv.slice(2).length){console.log(help);return 0;}
   if(v.version&&!p.length){console.log(version);return 0;}
@@ -125,9 +127,9 @@ async function main() {
   }
   if(cmd==='eval'||cmd==='ship'||(['check','status'].includes(cmd)&&(v.artifact!==undefined||v.evidence!==undefined))){
     const required=cmd==='eval'?['trusted-local','driver','cases','model']:['artifact','evidence'];
-    const permitted=[...required,'json','manifest',...(cmd==='eval'?['trials','dataset-config']:[])];
+    const permitted=[...required,'json','manifest',...(cmd==='eval'?['trials','dataset-config']:['deployment-config'])];
     if(p.length!==1||required.some(k=>!v[k])||Object.keys(v).some(k=>!permitted.includes(k)))return 2;
-    try{const manifest=await readJson(v.manifest??'agentkit.yaml',parseManifest);const result=cmd==='eval'?await evaluateDriver({manifest,corpus:await readJson(v.cases),driver:v.driver,model:v.model,datasetConfig:v['dataset-config']===undefined?undefined:await readJson(v['dataset-config']),trials:v.trials===undefined?3:Number(v.trials)}):await verifyRelease({manifest,artifact:v.artifact,evidence:await readJson(v.evidence),publicKey:process.env.AGENTKIT_RELEASE_PUBLIC_KEY});emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:result.status==='DENIED'?4:3;}catch{emit({schema:1,status:'FAIL',code:'WORKFLOW_INPUT_INVALID'},v.json);return 2;}
+    try{const manifest=await readJson(v.manifest??'agentkit.yaml',parseManifest);const result=cmd==='eval'?await evaluateDriver({manifest,corpus:await readJson(v.cases),driver:v.driver,model:v.model,datasetConfig:v['dataset-config']===undefined?undefined:await readJson(v['dataset-config']),trials:v.trials===undefined?3:Number(v.trials)}):await verifyRelease({manifest,artifact:v.artifact,evidence:await readJson(v.evidence),publicKey:process.env.AGENTKIT_RELEASE_PUBLIC_KEY,deployment:v['deployment-config']===undefined?undefined:await readDeployment(v['deployment-config'])});emit(result,v.json);return result.status==='PASS'?0:result.status==='FAIL'?1:result.status==='DENIED'?4:3;}catch{emit({schema:1,status:'FAIL',code:'WORKFLOW_INPUT_INVALID'},v.json);return 2;}
   }
   if(['plan','audit','sbom','dev'].includes(cmd)){
     if(v.services&&!v['trusted-local'])return 2;
@@ -136,7 +138,7 @@ async function main() {
   }
   const allowed={doctor:[],guard:['cases'],check:[],status:[],graph:['graph'],run:['provider','messages']};
   const specific=['cases','graph','provider','messages','plan'];
-  if(['resolve-lockfile','redteam','count','binding','app','lockfile','trusted-local','sandbox','services','online','deep','format','driver','model','trials','dataset-config','artifact','evidence','finalize','recover-lock'].some(k=>v[k]!==undefined)||v['trace-file']!==undefined||v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
+  if(['resolve-lockfile','redteam','count','binding','app','lockfile','trusted-local','sandbox','services','online','deep','format','driver','model','trials','dataset-config','artifact','evidence','deployment-config','finalize','recover-lock'].some(k=>v[k]!==undefined)||v['trace-file']!==undefined||v.project!==undefined||v.target!==undefined||v['plan-file']!==undefined||p.length!==1||!Object.hasOwn(allowed,cmd)||specific.some(k=>Boolean(v[k])!==allowed[cmd].includes(k))){console.error('INVALID_ARGUMENT: use zai --help');return 2;}
   if(['graph','run'].includes(cmd)){
     let result;
     try{

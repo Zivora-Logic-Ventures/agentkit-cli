@@ -30,3 +30,5 @@ See [CLI reference](CLI.md), [benchmarks](BENCHMARKS.md), [release verification]
 ## Additional host controls
 
 `createBroker` and `createGovernedBroker` accept an optional versioned `argumentPolicy` with exact allowed scalar values for every argument of each permitted tool. Missing rules deny execution. An optional `approvalQuorum` requires multiple distinct Ed25519 signers over the same approval payload, with persistent nonce consumption; it cannot widen the underlying policy. Identity expiration is checked again after approval storage completes. These controls bind into the approval policy hash. Trusted handlers remain responsible for interpreting arguments and enforcing their actual resource effects.
+
+Production verification requires a separate deployment observer and pinned public key. The observer is responsible for measuring the actual deployed bytes and readiness; signing a caller-supplied artifact claim alone is not an independent observation. Deployment remains the responsibility of the user's infrastructure.
