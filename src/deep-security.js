@@ -1,8 +1,9 @@
 import {parse} from 'acorn';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {lstat,realpath} from 'node:fs/promises';
-import {devNull} from 'node:os';
+import {lstat,realpath,mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {digest} from './core.js';
 const execute=promisify(execFile),plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
 const sha=x=>typeof x==='string'&&/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(x);
@@ -14,10 +15,12 @@ export function scanJavaScript(source){if(typeof source!=='string'||Buffer.byteL
 // reachable commits. No checkout, hooks, network fetch, external diff or raw match output.
 export async function scanGitHistory(path,{maxCommits=100,maxBytes=16777216,timeoutMs=30000}={}){
  if(!integer(maxCommits,1,500)||!integer(maxBytes,1024,67108864)||!integer(timeoutMs,1,120000))throw Error('Invalid history budget');const st=await lstat(path);if(!st.isDirectory()||st.isSymbolicLink())throw Error('Invalid root');const root=await realpath(path),start=performance.now(),findings=[];let commits=0,bytes=0,complete=true;
- const env={PATH:process.env.PATH??'',GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:devNull,GIT_TERMINAL_PROMPT:'0',GIT_NO_LAZY_FETCH:'1',GIT_OPTIONAL_LOCKS:'0',LC_ALL:'C'};if(process.platform==='win32'&&process.env.SystemRoot)env.SystemRoot=process.env.SystemRoot;
+ const isolated=await mkdtemp(join(tmpdir(),'ak-history-'));try{const config=join(isolated,'config');await writeFile(config,'');
+ const env={PATH:process.env.PATH??'',GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:config,GIT_TERMINAL_PROMPT:'0',GIT_NO_LAZY_FETCH:'1',GIT_OPTIONAL_LOCKS:'0',LC_ALL:'C'};if(process.platform==='win32'&&process.env.SystemRoot)env.SystemRoot=process.env.SystemRoot;
  async function git(args){const remaining=Math.floor(timeoutMs-(performance.now()-start));if(remaining<=0)throw Error('Time limit');return (await execute('git',['--no-pager','-C',root,...args],{env,timeout:remaining,maxBuffer:Math.max(1024,maxBytes-bytes),encoding:'utf8',windowsHide:true})).stdout;}
  try{if((await git(['rev-parse','--is-shallow-repository'])).trim()!=='false')complete=false;const list=(await git(['rev-list','--all','HEAD','--max-count='+String(maxCommits+1)])).trim().split(/\r?\n/).filter(Boolean);if(list.some(s=>!sha(s)))throw Error('Invalid commit list');if(list.length>maxCommits)complete=false;for(const commit of list.slice(0,maxCommits)){const patch=await git(['show','--format=','--root','--no-ext-diff','--no-textconv','--no-renames','--no-color','--diff-merges=first-parent','--patch',commit,'--']);bytes+=Buffer.byteLength(patch);if(bytes>maxBytes){complete=false;break;}commits++;const lines=patch.split(/\r?\n/);for(let i=0;i<lines.length;i++){const line=lines[i];if(/^Binary files .* differ$|^GIT binary patch$/.test(line))complete=false;if(line.startsWith('+')&&!line.startsWith('+++')&&credentialLike(line.slice(1))){if(findings.length>=10000){complete=false;break;}findings.push({commit,patchLine:i+1,rule:'literal-credential',severity:'high'});}}}}catch{complete=false;}
  return {schema:1,scope:'git-addition-credential-heuristics',status:findings.length?'FAIL':complete?'PASS':'INCOMPLETE',commits,bytes,complete,findings};
+ }finally{await rm(isolated,{recursive:true,force:true});}
 }
 const defaultLicenses=['MIT','ISC','Apache-2.0','BSD-2-Clause','BSD-3-Clause','0BSD','CC0-1.0','Unlicense'];
 const nameOk=x=>typeof x==='string'&&/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(x)&&x.length<=214;
