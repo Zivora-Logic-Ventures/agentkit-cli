@@ -49,7 +49,10 @@ jobs:
           node -e 'const v=process.version.slice(1).split(".").map(Number);if(v[0]<24)process.exit(1)'
           npm --version
           test -n "$NODE_AUTH_TOKEN" || { echo 'AGENTKIT_TOKEN is required'; exit 1; }
-          npm publish candidate/*.tgz --access public --ignore-scripts --provenance
+          shopt -s nullglob
+          packages=("$PWD"/candidate/*.tgz)
+          [[ ${#packages[@]} -eq 1 && -f "${packages[0]}" ]]
+          npm publish "${packages[0]}" --access public --ignore-scripts --provenance
       - name: Verify published registry artifact and clean install
         env:
           NODE_AUTH_TOKEN: ''
